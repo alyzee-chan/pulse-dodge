@@ -51,26 +51,26 @@
   }
 
   /* ==========================================================================
-     CONSTANTES DE JEU
+     CONSTANTES DE JEU (ENGLISH VERSION FOR CRAZYGAMES)
      ========================================================================== */
   const SKINS = [
-    { id: 'default',  name: 'Défaut',    cost: 0,    color: '#a0c4ff', trail: 'rgba(91,140,255,',   glow: '#5b8cff' },
+    { id: 'default',  name: 'Default',   cost: 0,    color: '#a0c4ff', trail: 'rgba(91,140,255,',   glow: '#5b8cff' },
     { id: 'gold',     name: 'Solitaire', cost: 80,   color: '#ffd966', trail: 'rgba(255,217,102,',  glow: '#f5c842' },
-    { id: 'nebula',   name: 'Nébuleuse', cost: 150,  color: '#c084fc', trail: 'rgba(192,132,252,',  glow: '#a855f7' },
-    { id: 'emerald',  name: 'Émeraude',  cost: 200,  color: '#34d399', trail: 'rgba(52,211,153,',   glow: '#10b981' },
+    { id: 'nebula',   name: 'Nebula',    cost: 150,  color: '#c084fc', trail: 'rgba(192,132,252,',  glow: '#a855f7' },
+    { id: 'emerald',  name: 'Emerald',   cost: 200,  color: '#34d399', trail: 'rgba(52,211,153,',   glow: '#10b981' },
     { id: 'plasma',   name: 'Plasma',    cost: 300,  color: '#fb7185', trail: 'rgba(251,113,133,',  glow: '#ff4466' },
-    { id: 'ghost',    name: 'Fantôme',   cost: 500,  color: '#e2e8f0', trail: 'rgba(226,232,240,',  glow: '#94a3b8' },
+    { id: 'ghost',    name: 'Phantom',   cost: 500,  color: '#e2e8f0', trail: 'rgba(226,232,240,',  glow: '#94a3b8' },
   ];
 
   const MISSIONS = [
-    { id: 'near_miss_3',  text: 'Frôle 3 obstacles',      type: 'near_miss', target: 3  },
-    { id: 'gems_10',      text: 'Attrape 10 gemmes',       type: 'gems',      target: 10 },
-    { id: 'near_miss_5',  text: 'Frôle 5 obstacles',       type: 'near_miss', target: 5  },
-    { id: 'score_500',    text: 'Atteins 500 pts',          type: 'score',     target: 500},
-    { id: 'gems_5',       text: 'Attrape 5 gemmes',         type: 'gems',      target: 5  },
-    { id: 'survive_30',   text: 'Survie 30 secondes',       type: 'time',      target: 30 },
-    { id: 'combo_x3',     text: 'Atteins le combo x3',      type: 'combo',     target: 3  },
-    { id: 'fever',        text: 'Déclenche le Fever Mode',  type: 'fever',     target: 1  },
+    { id: 'near_miss_3',  text: 'Graze 3 obstacles',       type: 'near_miss', target: 3  },
+    { id: 'gems_10',      text: 'Collect 10 gems',         type: 'gems',      target: 10 },
+    { id: 'near_miss_5',  text: 'Graze 5 obstacles',       type: 'near_miss', target: 5  },
+    { id: 'score_500',    text: 'Reach 500 pts',           type: 'score',     target: 500},
+    { id: 'gems_5',       text: 'Collect 5 gems',          type: 'gems',      target: 5  },
+    { id: 'survive_30',   text: 'Survive for 30s',         type: 'time',      target: 30 },
+    { id: 'combo_x3',     text: 'Get x3 Combo multiplier', type: 'combo',     target: 3  },
+    { id: 'fever',        text: 'Trigger Fever Mode',      type: 'fever',     target: 1  },
   ];
 
   /* ==========================================================================
@@ -708,7 +708,7 @@
         cost.className = 'skin-cost';
 
         if (unlocked) {
-          cost.textContent = selected ? '✓ Équipé' : 'Équiper';
+          cost.textContent = selected ? '✓ Equipped' : 'Equip';
           cost.style.color = selected ? 'var(--accent-safe)' : 'var(--text-dim)';
         } else {
           cost.textContent = `◆ ${skin.cost}`;
@@ -870,7 +870,7 @@
       this.goGemsEarned.textContent = `◆ ${this.sessionGems * 2}`;
       this.startTotalGems.textContent = this.totalGems;
       this.haptics.medium();
-      this.particles.addPopup('x2 GEMMES !', this.width/2, this.height/2 - 40, '#f5c842', 1.4);
+      this.particles.addPopup('x2 GEMS !', this.width/2, this.height/2 - 40, '#f5c842', 1.4);
       this.state = 'GAMEOVER';
     }
 
@@ -891,7 +891,7 @@
 
       this.haptics.medium();
       this.sound.playRevive();
-      this.particles.addPopup('SECONDE CHANCE !', this.player.x, this.player.y - 40, '#f5c842', 1.3);
+      this.particles.addPopup('SECOND CHANCE !', this.player.x, this.player.y - 40, '#f5c842', 1.3);
     }
 
     _triggerFever() {
