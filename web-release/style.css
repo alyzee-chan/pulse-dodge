@@ -424,32 +424,35 @@ html, body {
 .secondary-btn:active { transform: scale(0.96); background: rgba(255,255,255,0.12); }
 
 /* ==========================================================================
-   4. ÉCRAN GAME OVER
+   4. ÉCRAN GAME OVER (COMPACT & RESPONSIVE - CRAZYGAMES & MOBILE)
    ========================================================================== */
 #gameover-screen {
-  background: rgba(10,11,20,0.9);
+  background: rgba(10,11,20,0.92);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   justify-content: center;
+  padding: clamp(6px, 1.8vh, 14px) clamp(8px, 2.5vw, 16px);
+  overflow-y: auto;
 }
 
 .gameover-card {
-  width: 100%; max-width: 340px;
+  width: 100%; max-width: 325px;
   background: var(--bg-mid);
   border: 1px solid rgba(255,255,255,0.07);
-  border-radius: 20px;
-  padding: 24px 18px;
+  border-radius: 16px;
+  padding: clamp(10px, 1.8vh, 16px) clamp(10px, 2.5vw, 15px);
   display: flex; flex-direction: column; align-items: center;
   box-shadow: var(--shadow-card);
   position: relative; overflow: hidden;
+  margin: auto;
 }
 
 .new-record-tag {
   position: absolute; top: -1px; left: 50%;
   transform: translateX(-50%);
   background: var(--accent-gold); color: #1a1200;
-  font-size: 0.6rem; font-weight: 800; letter-spacing: 1px;
-  padding: 4px 18px; border-radius: 0 0 10px 10px;
+  font-size: 0.58rem; font-weight: 800; letter-spacing: 1px;
+  padding: 3px 14px; border-radius: 0 0 8px 8px;
   animation: tag-bounce 1.2s infinite ease-in-out;
 }
 @keyframes tag-bounce {
@@ -458,70 +461,72 @@ html, body {
 }
 
 .gameover-title {
-  font-size: 1.35rem; font-weight: 800; letter-spacing: 0.5px;
-  margin-top: 18px; margin-bottom: 16px;
+  font-size: clamp(1.1rem, 2.8vh, 1.3rem);
+  font-weight: 800; letter-spacing: 0.5px;
+  margin-top: clamp(8px, 1.6vh, 14px);
+  margin-bottom: clamp(6px, 1.2vh, 10px);
   color: var(--text-primary);
 }
 
 .results-grid {
   width: 100%;
   display: grid; grid-template-columns: 1fr 1fr;
-  gap: 10px; margin-bottom: 10px;
+  gap: 8px; margin-bottom: clamp(5px, 1vh, 8px);
 }
 
 .result-box {
   background: rgba(255,255,255,0.04);
   border: 1px solid rgba(255,255,255,0.06);
-  border-radius: 12px; padding: 12px 10px;
+  border-radius: 10px; padding: clamp(5px, 1vh, 8px) 6px;
   display: flex; flex-direction: column; align-items: center;
 }
 
 .result-label {
-  font-size: 0.62rem; font-weight: 700;
+  font-size: 0.58rem; font-weight: 700;
   color: var(--text-dim); letter-spacing: 0.5px; text-transform: uppercase;
-  margin-bottom: 4px;
+  margin-bottom: 2px;
 }
 
-.result-value { font-size: 1.9rem; font-weight: 900; color: var(--text-primary); }
+.result-value { font-size: clamp(1.35rem, 3.4vh, 1.75rem); font-weight: 900; color: var(--text-primary); }
 
 /* Gemmes gagnées */
 .gems-earned-row {
   width: 100%;
   display: flex; align-items: center; justify-content: space-between;
-  padding: 8px 12px;
+  padding: clamp(4px, 0.8vh, 6px) 10px;
   background: rgba(245,200,66,0.08);
   border: 1px solid rgba(245,200,66,0.2);
-  border-radius: 10px;
-  margin-bottom: 8px;
+  border-radius: 8px;
+  margin-bottom: clamp(5px, 1vh, 7px);
 }
-.gems-earned-label { font-size: 0.72rem; font-weight: 600; color: var(--text-dim); }
-.gems-earned-value { font-size: 1rem; font-weight: 900; color: var(--accent-gold); }
+.gems-earned-label { font-size: 0.68rem; font-weight: 600; color: var(--text-dim); }
+.gems-earned-value { font-size: 0.9rem; font-weight: 900; color: var(--accent-gold); }
 
 /* Mission complétée */
 .go-mission-banner {
   width: 100%;
-  display: flex; align-items: center; justify-content: center; gap: 8px;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
   background: rgba(245,200,66,0.12);
   border: 1px solid rgba(245,200,66,0.3);
-  border-radius: 10px; padding: 8px 12px;
-  font-size: 0.78rem; font-weight: 700;
-  color: var(--text-primary); margin-bottom: 12px;
+  border-radius: 8px; padding: 5px 8px;
+  font-size: 0.72rem; font-weight: 700;
+  color: var(--text-primary); margin-bottom: clamp(5px, 1vh, 8px);
 }
 .mission-bonus { color: var(--accent-gold); font-weight: 900; }
 
 /* Stack boutons */
 .actions-stack {
-  width: 100%; display: flex; flex-direction: column; gap: 9px;
+  width: 100%; display: flex; flex-direction: column; gap: clamp(5px, 1vh, 7px);
 }
 
 .ad-btn {
-  width: 100%; height: 54px;
-  border-radius: 12px;
+  width: 100%; height: clamp(40px, 5.8vh, 46px);
+  border-radius: 10px;
   border: 1.5px solid rgba(255,255,255,0.12);
   background: rgba(255,255,255,0.05);
   color: var(--text-primary);
-  display: flex; align-items: center; gap: 10px;
-  cursor: pointer; padding: 0 14px;
+  display: flex; align-items: center; gap: 8px;
+  cursor: pointer; padding: 0 10px;
   transition: transform 0.08s ease, background 0.15s ease;
 }
 .ad-btn:hover { background: rgba(255,255,255,0.09); }
@@ -529,24 +534,24 @@ html, body {
 .ad-btn.disabled { opacity: 0.35; pointer-events: none; filter: grayscale(0.7); }
 
 .double-gems-btn {
-  width: 100%; height: 54px;
-  border-radius: 12px;
+  width: 100%; height: clamp(40px, 5.8vh, 46px);
+  border-radius: 10px;
   border: 1.5px solid rgba(245,200,66,0.5);
   background: rgba(245,200,66,0.08);
   color: var(--text-primary);
-  display: flex; align-items: center; gap: 10px;
-  cursor: pointer; padding: 0 14px;
+  display: flex; align-items: center; gap: 8px;
+  cursor: pointer; padding: 0 10px;
   transition: transform 0.08s ease, background 0.15s ease;
 }
 .double-gems-btn:hover { background: rgba(245,200,66,0.14); }
 .double-gems-btn:active { transform: scale(0.96); background: rgba(245,200,66,0.18); }
 .double-gems-btn.disabled { opacity: 0.35; pointer-events: none; filter: grayscale(0.7); }
 
-.ad-icon { font-size: 1.3rem; }
+.ad-icon { font-size: 1.15rem; }
 
 .ad-text-group { display: flex; flex-direction: column; text-align: left; }
-.ad-btn-title { font-size: 0.88rem; font-weight: 800; letter-spacing: 0.3px; color: var(--text-primary); }
-.ad-btn-subtitle { font-size: 0.63rem; color: var(--text-dim); }
+.ad-btn-title { font-size: 0.78rem; font-weight: 800; letter-spacing: 0.3px; color: var(--text-primary); }
+.ad-btn-subtitle { font-size: 0.56rem; color: var(--text-dim); }
 
 /* ==========================================================================
    5. MODALE SKINS

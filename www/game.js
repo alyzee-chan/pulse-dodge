@@ -472,7 +472,8 @@
 
     _wallGap(width, spd, col) {
       const r = 20;
-      const gap = 90;
+      // Garanti au moins 3.5x le diamètre de l'orbe du joueur (orbe diamètre ~29px -> gap ~108-125px)
+      const gap = Math.max(108, Math.min(width * 0.35, 125));
       const gapX = Math.random() * (width - gap - 40) + 20;
       const obs = [];
       let x = r;
@@ -585,10 +586,10 @@
       this.feverTimer   = 0;
       this.FEVER_DURATION = 4;
 
-      // Joueur
+      // Joueur (Orbe affiné de ~15% : 14.5px au lieu de 17px, hitbox 80% = ~11.6px)
       this.player = {
         x: 0, y: 0, targetX: 0, targetY: 0,
-        radius: 17, isInvulnerable: false, invulnerableTimer: 0,
+        radius: 14.5, isInvulnerable: false, invulnerableTimer: 0,
         trail: [], maxTrail: 14,
       };
 
@@ -1087,7 +1088,8 @@
         }
       }
 
-      const spawnRate = Math.max(0.42, 1.25 - (this.gameTime / 60) * 0.45);
+      // Espacement vertical augmenté de +25% entre vagues d'obstacles
+      const spawnRate = Math.max(0.52, (1.25 - (this.gameTime / 60) * 0.45) * 1.25);
       this.obstacleSpawnTimer += dt;
       if (this.obstacleSpawnTimer >= spawnRate) {
         this.obstacleSpawnTimer = 0;
@@ -1120,9 +1122,10 @@
         const dx = this.player.x - o.x;
         const dy = this.player.y - o.y;
         const dist = Math.hypot(dx, dy);
-        const hitR  = this.player.radius + o.radius;
+        // Hitbox tolérante arcade (80% du rayon visuel du joueur)
+        const hitR = (this.player.radius * 0.8) + (o.radius * 0.95);
 
-        if (!o.nearMissed && dist < hitR + 24 && dist > hitR) {
+        if (!o.nearMissed && dist < (this.player.radius + o.radius) + 26 && dist > hitR) {
           o.nearMissed = true;
           this._onNearMiss(o);
         }
