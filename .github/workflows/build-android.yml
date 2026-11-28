@@ -33,13 +33,13 @@ jobs:
           java-version: '17'
           cache: 'gradle'
 
-      # ── 4. Android SDK (command-line tools) ──────────────────────────────────
-      - name: 🤖 Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      # ── 5. Accepte les licences Android ─────────────────────────────────────
-      - name: ✅ Accept Android SDK licenses
-        run: yes | sdkmanager --licenses || true
+      # ── 4. Android SDK — déjà pré-installé sur ubuntu-latest ────────────────
+      #    ANDROID_HOME et ANDROID_SDK_ROOT sont déjà définis par le runner.
+      #    On accepte les licences et on installe les build-tools nécessaires.
+      - name: ✅ Accept Android SDK licenses + install build tools
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "build-tools;35.0.0" "platforms;android-35" > /dev/null 2>&1 || true
 
       # ── 6. Installe les dépendances npm ─────────────────────────────────────
       - name: 📦 Install npm dependencies
