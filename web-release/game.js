@@ -11,12 +11,28 @@
   'use strict';
 
   /* ==========================================================================
-     WEB PLATFORM MANAGER (Simulation Pubs & Juice Haptique Web)
+     CRAZYGAMES SDK v3 INTEGRATION & WEB PLATFORM MANAGER
      ========================================================================== */
-  class WebPlatformManager {
+  class CrazyGamesManager {
     constructor() {
+      this.sdk = window.CrazyGames?.SDK || null;
+      this.isAvailable = false;
       this.gameOverCount = 0;
-      console.log('[WebPlatformManager] Pulse Dodge Web Engine prêt !');
+      this.init();
+    }
+
+    async init() {
+      if (this.sdk) {
+        try {
+          await this.sdk.init();
+          this.isAvailable = true;
+          console.log('[CrazyGames] SDK v3 initialisé avec succès !');
+        } catch (err) {
+          console.warn('[CrazyGames] Erreur lors de l\'initialisation du SDK v3 :', err);
+        }
+      } else {
+        console.log('[CrazyGames] SDK non détecté (Mode développement / Fallback autonome)');
+      }
     }
 
     // Vibrations légères pour appareils mobiles avec support de l'API Vibration
@@ -30,20 +46,107 @@
     medium() { this.vibrate(25); }
     heavy() { this.vibrate([60, 40, 80]); }
 
-    // Simulation d'interstitiel
-    onGameOver(showAdModalFn) {
+    // Événements de cycle de vie de jeu CrazyGames
+    gameplayStart() {
+      try {
+        if (this.isAvailable && this.sdk?.game?.gameplayStart) {
+          this.sdk.game.gameplayStart();
+        }
+      } catch (e) {}
+    }
+
+    gameplayStop() {
+      try {
+        if (this.isAvailable && this.sdk?.game?.gameplayStop) {
+          this.sdk.game.gameplayStop();
+        }
+      } catch (e) {}
+    }
+
+    happytime() {
+      try {
+        if (this.isAvailable && this.sdk?.game?.happytime) {
+          this.sdk.game.happytime();
+        }
+      } catch (e) {}
+    }
+
+    // Sauvegarde de données (Cloud Save CrazyGames avec fallback localStorage)
+    saveData(key, value) {
+      try {
+        if (this.isAvailable && this.sdk?.data?.setItem) {
+          this.sdk.data.setItem(key, String(value));
+        }
+      } catch (e) {}
+      try {
+        localStorage.setItem(key, String(value));
+      } catch (e) {}
+    }
+
+    loadData(key, defaultValue = null) {
+      try {
+        if (this.isAvailable && this.sdk?.data?.getItem) {
+          const v = this.sdk.data.getItem(key);
+          if (v !== null && v !== undefined) return v;
+        }
+      } catch (e) {}
+      try {
+        const v = localStorage.getItem(key);
+        if (v !== null && v !== undefined) return v;
+      } catch (e) {}
+      return defaultValue;
+    }
+
+    // Publicité Interstitielle (midgame) — 1x toutes les 3 parties
+    onGameOver(soundManager, fallbackModal) {
       this.gameOverCount++;
-      if (this.gameOverCount % 3 === 0 && typeof showAdModalFn === 'function') {
-        showAdModalFn(() => {
-          console.log('[WebPlatformManager] Interstitiel simulé complété');
+      if (this.gameOverCount % 3 !== 0) return;
+
+      if (this.isAvailable && this.sdk?.ad?.requestAd) {
+        const wasMuted = soundManager.isMuted;
+        this.sdk.ad.requestAd('midgame', {
+          adStarted: () => {
+            soundManager.isMuted = true;
+          },
+          adFinished: () => {
+            soundManager.isMuted = wasMuted;
+          },
+          adError: (err) => {
+            console.warn('[CrazyGames] Erreur ad midgame :', err);
+            soundManager.isMuted = wasMuted;
+          }
         });
+      } else if (typeof fallbackModal === 'function') {
+        fallbackModal();
       }
     }
 
-    // Publicités Récompensées ("Seconde Chance" & "x2 Gemmes")
-    showRewarded(onSuccess, fallbackSimulation) {
-      if (typeof fallbackSimulation === 'function') {
-        fallbackSimulation(onSuccess);
+    // Publicités Récompensées ("Second Chance" & "x2 Gems")
+    showRewarded(onSuccess, soundManager, fallbackModal) {
+      if (this.isAvailable && this.sdk?.ad?.requestAd) {
+        const wasMuted = soundManager.isMuted;
+        let rewardEarned = false;
+
+        this.sdk.ad.requestAd('rewarded', {
+          adStarted: () => {
+            soundManager.isMuted = true;
+          },
+          adFinished: () => {
+            soundManager.isMuted = wasMuted;
+            rewardEarned = true;
+            if (typeof onSuccess === 'function') onSuccess();
+          },
+          adError: (err) => {
+            console.warn('[CrazyGames] Erreur rewarded ad :', err);
+            soundManager.isMuted = wasMuted;
+            // Fallback si l'ad bloque en local
+            if (typeof fallbackModal === 'function') {
+              fallbackModal(onSuccess);
+            }
+          }
+        });
+      } else if (typeof fallbackModal === 'function') {
+        fallbackModal(onSuccess);
       } else if (typeof onSuccess === 'function') {
         onSuccess();
       }
@@ -407,18 +510,17 @@
       this.dpr     = Math.min(window.devicePixelRatio || 1, 2.5);
 
       this.sound    = new SoundManager();
-      this.platform = new WebPlatformManager();
+      this.platform = new CrazyGamesManager();
       this.haptics  = this.platform;
-      this.adManager= this.platform;
       this.particles= new ParticleSystem();
       this.patterns = new PatternGenerator();
       this.missions = new MissionManager();
 
-      // Données persistantes
-      this.highScore     = parseInt(localStorage.getItem('pulse_highscore') || '0', 10);
-      this.totalGems     = parseInt(localStorage.getItem('pulse_total_gems')|| '0', 10);
-      this.unlockedSkins = JSON.parse(localStorage.getItem('pulse_skins') || '["default"]');
-      this.currentSkin   = localStorage.getItem('pulse_current_skin') || 'default';
+      // Données persistantes (CrazyGames Data + LocalStorage)
+      this.highScore     = parseInt(this.platform.loadData('pulse_highscore', '0'), 10);
+      this.totalGems     = parseInt(this.platform.loadData('pulse_total_gems', '0'), 10);
+      this.unlockedSkins = JSON.parse(this.platform.loadData('pulse_skins', '["default"]'));
+      this.currentSkin   = this.platform.loadData('pulse_current_skin', 'default');
 
       // État de jeu
       this.state   = 'START';
@@ -600,24 +702,26 @@
         this.startGame();
       });
 
-      // Rewarded Ad : Seconde chance
+      // Rewarded Ad : Second Chance
       this.btnAdContinue.addEventListener('click', () => {
         if (this.hasUsedAdRevive) return;
         this.haptics.medium();
         this.sound.playClick();
-        this.adManager.showRewarded(
+        this.platform.showRewarded(
           () => this._completeRevive(),
+          this.sound,
           (cb) => this._showAd(cb)
         );
       });
 
-      // Rewarded Ad : x2 Gemmes
+      // Rewarded Ad : x2 Gems
       this.btnDoubleGems.addEventListener('click', () => {
         if (this.hasUsedDoubleGems) return;
         this.haptics.medium();
         this.sound.playClick();
-        this.adManager.showRewarded(
+        this.platform.showRewarded(
           () => this._applyDoubleGems(),
+          this.sound,
           (cb) => this._showAd(cb)
         );
       });
@@ -726,8 +830,8 @@
         if (this.totalGems >= skin.cost) {
           this.totalGems -= skin.cost;
           this.unlockedSkins.push(skin.id);
-          localStorage.setItem('pulse_total_gems', this.totalGems);
-          localStorage.setItem('pulse_skins', JSON.stringify(this.unlockedSkins));
+          this.platform.saveData('pulse_total_gems', this.totalGems);
+          this.platform.saveData('pulse_skins', JSON.stringify(this.unlockedSkins));
           this.haptics.heavy();
           this.sound.playUnlock();
         } else {
@@ -738,7 +842,7 @@
         }
       }
       this.currentSkin = skin.id;
-      localStorage.setItem('pulse_current_skin', this.currentSkin);
+      this.platform.saveData('pulse_current_skin', this.currentSkin);
       this.haptics.medium();
       this.sound.playClick();
       this._buildSkinsGrid();
@@ -774,6 +878,7 @@
 
     startGame() {
       this.state     = 'PLAYING';
+      this.platform.gameplayStart();
       this.score     = 0;
       this.combo     = 1;
       this.comboGemsCollected = 0;
@@ -815,12 +920,13 @@
 
     _gameOver() {
       this.state = 'GAMEOVER';
+      this.platform.gameplayStop();
       this._shake(24);
       this.haptics.heavy();
       this.sound.playHit();
 
-      // Gestionnaire Web : simulation d'interstitiel 1x/3 parties
-      this.platform.onGameOver(cb => this._showAd(cb));
+      // CrazyGames Midgame Ad : 1x toutes les 3 parties
+      this.platform.onGameOver(this.sound, cb => this._showAd(cb));
 
       const skin = this._getSkin();
       this.particles.createExplosion(this.player.x, this.player.y, skin.color, 40);
@@ -830,7 +936,8 @@
       const isRecord   = finalScore > this.highScore;
       if (isRecord) {
         this.highScore = finalScore;
-        localStorage.setItem('pulse_highscore', this.highScore);
+        this.platform.saveData('pulse_highscore', this.highScore);
+        this.platform.happytime();
       }
 
       this._addGems(this.sessionGems);
@@ -860,7 +967,7 @@
 
     _addGems(n) {
       this.totalGems += n;
-      localStorage.setItem('pulse_total_gems', this.totalGems);
+      this.platform.saveData('pulse_total_gems', this.totalGems);
     }
 
     _applyDoubleGems() {
@@ -878,6 +985,7 @@
       this.hasUsedAdRevive = true;
       this.btnAdContinue.classList.add('disabled');
       this.state = 'PLAYING';
+      this.platform.gameplayStart();
 
       this.obstacles.forEach(o => this.particles.createExplosion(o.x, o.y, '#ff4466', 12));
       this.obstacles = [];
