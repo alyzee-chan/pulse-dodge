@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Pulse Dodge - Mobile Hyper-Casual</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800;900&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="ui-overlay">
+
+      <!-- ═══ HUD IN-GAME ═══ -->
+      <div id="hud" class="screen-layer hidden">
+        <div class="hud-top">
+          <div class="score-container">
+            <span class="hud-label">SCORE</span>
+            <span id="hud-score" class="hud-value">0</span>
+          </div>
+          <div class="hud-center">
+            <div id="combo-badge" class="combo-badge hidden">
+              <span id="combo-multiplier">x2</span>
+            </div>
+          </div>
+          <div class="hud-actions">
+            <button id="btn-sound" class="icon-btn" aria-label="Couper/Activer le son">
+              <svg id="icon-sound-on" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+              </svg>
+              <svg id="icon-sound-off" class="hidden" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <line x1="23" y1="9" x2="17" y2="15"></line>
+                <line x1="17" y1="9" x2="23" y2="15"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <!-- Gems collectées cette partie -->
+        <div class="hud-gems-row">
+          <span class="gem-icon">◆</span>
+          <span id="hud-gems">0</span>
+        </div>
+        <div id="invulnerable-banner" class="invulnerable-indicator hidden">🛡 Bouclier actif</div>
+        <div id="fever-banner" class="fever-indicator hidden">🔥 FEVER !</div>
+        <!-- Barre de mission -->
+        <div id="mission-bar" class="mission-bar hidden">
+          <span id="mission-text">Mission</span>
+          <div class="mission-progress-track">
+            <div id="mission-fill" class="mission-progress-fill"></div>
+          </div>
+          <span id="mission-count">0/3</span>
+        </div>
+      </div>
+
+      <!-- ═══ ÉCRAN TITRE ═══ -->
+      <div id="start-screen" class="screen-layer active">
+        <div class="title-container">
+          <div class="title-glow"></div>
+          <h1 class="game-title">PULSE<br><span class="accent-text">DODGE</span></h1>
+          <p class="game-subtitle">ESQUIVE • COMBO • SURVIE</p>
+        </div>
+
+        <div class="start-mid-block">
+          <!-- Meilleur score + gemmes totales -->
+          <div class="stats-row">
+            <div class="stat-card">
+              <span class="stat-label">MEILLEUR</span>
+              <span id="start-highscore" class="stat-value">0</span>
+            </div>
+            <div class="stat-card gems-card">
+              <span class="stat-label">◆ GEMMES</span>
+              <span id="start-total-gems" class="stat-value gold">0</span>
+            </div>
+          </div>
+
+          <!-- Mission active -->
+          <div id="start-mission-card" class="start-mission-card">
+            <span class="mission-label-title">🎯 MISSION</span>
+            <span id="start-mission-text" class="start-mission-text">Chargement...</span>
+            <span id="start-mission-reward" class="start-mission-reward">+50 ◆</span>
+          </div>
+
+          <!-- Tutoriel glissement et contrôles PC/Mobile -->
+          <div class="tutorial-tip">
+            <div class="hand-slide-container">
+              <div class="hand-slide-track"></div>
+              <div class="hand-emoji">👆</div>
+            </div>
+            <span class="tutorial-label">Glisse ou utilise la souris</span>
+            <span class="pc-controls-hint">⌨️ Touches Q / D ou Flèches ← →</span>
+          </div>
+        </div>
+
+        <div class="start-actions">
+          <button id="btn-start" class="primary-btn pulse-anim">
+            <span>JOUER</span>
+          </button>
+          <button id="btn-skins" class="secondary-btn">
+            <span>🎨 SKINS</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ═══ ÉCRAN GAME OVER ═══ -->
+      <div id="gameover-screen" class="screen-layer hidden">
+        <div class="gameover-card">
+          <div id="new-record-tag" class="new-record-tag hidden">NOUVEAU RECORD !</div>
+          <h2 class="gameover-title">PARTIE TERMINÉE</h2>
+
+          <div class="results-grid">
+            <div class="result-box">
+              <span class="result-label">SCORE</span>
+              <span id="go-score" class="result-value">0</span>
+            </div>
+            <div class="result-box">
+              <span class="result-label">MEILLEUR</span>
+              <span id="go-highscore" class="result-value">0</span>
+            </div>
+          </div>
+
+          <!-- Gemmes gagnées cette partie -->
+          <div class="gems-earned-row">
+            <span class="gems-earned-label">Gemmes gagnées</span>
+            <span id="go-gems-earned" class="gems-earned-value">◆ 0</span>
+          </div>
+
+          <!-- Mission complétée -->
+          <div id="go-mission-banner" class="go-mission-banner hidden">
+            🎯 Mission accomplie ! <span class="mission-bonus">+50 ◆</span>
+          </div>
+
+          <div class="actions-stack">
+            <!-- Continuer (revive) -->
+            <button id="btn-ad-continue" class="ad-btn">
+              <span class="ad-icon">🎬</span>
+              <div class="ad-text-group">
+                <span class="ad-btn-title">SECONDE CHANCE</span>
+                <span class="ad-btn-subtitle">Regarder une vidéo (1x)</span>
+              </div>
+            </button>
+
+            <!-- x2 Gemmes -->
+            <button id="btn-double-gems" class="double-gems-btn">
+              <span class="ad-icon">◆</span>
+              <div class="ad-text-group">
+                <span class="ad-btn-title" style="color:#f5c842;">x2 GEMMES</span>
+                <span class="ad-btn-subtitle">Regarder une vidéo</span>
+              </div>
+            </button>
+
+            <button id="btn-restart" class="primary-btn">
+              <span>REJOUER</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══ MODALE SKINS ═══ -->
+      <div id="skins-modal" class="screen-layer modal-layer hidden">
+        <div class="modal-card">
+          <div class="modal-header">
+            <h3 class="modal-title">Skins</h3>
+            <button id="btn-close-skins" class="close-btn">✕</button>
+          </div>
+          <p class="modal-gems-info">◆ <span id="modal-total-gems">0</span> gemmes disponibles</p>
+          <div class="skins-grid" id="skins-grid">
+            <!-- Rempli par JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══ MODALE PUB SIMULÉE ═══ -->
+      <div id="ad-modal" class="screen-layer modal-layer hidden">
+        <div class="ad-modal-content">
+          <div class="ad-badge">PUBLICITÉ RÉCOMPENSÉE (SIMULATION)</div>
+          <div class="ad-player-box">
+            <div class="ad-spinner"></div>
+            <div class="ad-timer">Reprise dans <span id="ad-countdown">3</span>s...</div>
+            <div class="ad-sponsor-text">Sponsor : Super Casual Studios</div>
+          </div>
+          <div class="ad-progress-bar">
+            <div id="ad-progress-fill" class="ad-progress-fill"></div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /ui-overlay -->
+  </div><!-- /game-container -->
+
+  <script src="game.js"></script>
+</body>
+</html>
