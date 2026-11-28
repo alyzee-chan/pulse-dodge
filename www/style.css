@@ -1,0 +1,645 @@
+/* ==========================================================================
+   PULSE DODGE v2 — DESIGN SYSTÈME
+   ========================================================================== */
+
+:root {
+  --font-main: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+
+  --bg-dark:  #0d0e18;
+  --bg-mid:   #13152a;
+  --bg-card:  rgba(18, 20, 36, 0.92);
+
+  --accent-main: #5b8cff;
+  --accent-hot:  #ff4466;
+  --accent-gold: #f5c842;
+  --accent-safe: #3dffa0;
+  --accent-fever:#ffb800;
+
+  --text-primary: #f0f2ff;
+  --text-dim:     #6b7490;
+
+  --shadow-soft: 0 4px 18px rgba(0,0,0,0.55);
+  --shadow-card: 0 12px 36px rgba(0,0,0,0.65);
+
+  --safe-top:    env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* ── Reset ── */
+*, *::before, *::after {
+  margin: 0; padding: 0;
+  box-sizing: border-box;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  background: #0d0e18;
+  font-family: var(--font-main);
+  color: var(--text-primary);
+  touch-action: none;
+}
+
+.hidden { display: none !important; }
+
+/* ── Conteneur ── */
+#game-container {
+  position: relative;
+  width: 100vw; height: 100vh; height: 100dvh;
+  max-width: 480px; max-height: 960px;
+  margin: 0 auto;
+  overflow: hidden;
+  background: var(--bg-dark);
+  box-shadow: 0 0 60px rgba(0,0,0,0.8);
+}
+
+#gameCanvas {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  display: block;
+}
+
+/* ── UI Overlay ── */
+#ui-overlay {
+  position: absolute; inset: 0;
+  pointer-events: none;
+}
+
+.screen-layer {
+  position: absolute; inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(14px + var(--safe-top)) 18px calc(22px + var(--safe-bottom));
+  opacity: 1; visibility: visible;
+  transition: opacity 0.22s ease, visibility 0.22s ease;
+  pointer-events: auto;
+}
+
+.screen-layer.hidden {
+  opacity: 0; visibility: hidden;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   1. HUD
+   ========================================================================== */
+#hud {
+  pointer-events: none;
+  justify-content: flex-start;
+  gap: 6px;
+}
+
+.hud-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: auto;
+}
+
+.score-container { display: flex; flex-direction: column; gap: 1px; }
+
+.hud-label {
+  font-size: 0.68rem; font-weight: 600;
+  color: var(--text-dim); letter-spacing: 0.5px; text-transform: uppercase;
+}
+
+.hud-value {
+  font-size: 2.4rem; font-weight: 900; line-height: 1;
+  color: var(--text-primary);
+}
+
+.hud-center { display: flex; align-items: center; justify-content: center; }
+
+.combo-badge {
+  background: var(--accent-hot);
+  padding: 5px 11px; border-radius: 8px;
+  font-weight: 800; font-size: 0.95rem; color: #fff;
+  box-shadow: 0 3px 10px rgba(255,68,102,0.4);
+  transform: scale(1);
+  transition: transform 0.12s cubic-bezier(0.175,0.885,0.32,1.275);
+}
+
+.combo-badge.fever-combo { background: var(--accent-fever); }
+.combo-badge.pop { transform: scale(1.3); }
+
+.hud-actions { display: flex; gap: 8px; pointer-events: auto; }
+
+.icon-btn {
+  background: rgba(255,255,255,0.07);
+  border: 1px solid rgba(255,255,255,0.1);
+  color: #fff;
+  width: 42px; height: 42px;
+  border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  transition: transform 0.08s ease, background 0.15s ease;
+}
+.icon-btn:active { transform: scale(0.9); background: rgba(255,255,255,0.15); }
+
+/* Gemmes HUD */
+.hud-gems-row {
+  display: flex; align-items: center; gap: 5px;
+  align-self: flex-start;
+}
+
+.gem-icon { color: var(--accent-gold); font-size: 0.8rem; }
+
+#hud-gems {
+  font-size: 0.85rem; font-weight: 800;
+  color: var(--accent-gold);
+}
+
+/* Bouclier & Fever */
+.invulnerable-indicator {
+  display: inline-flex; align-items: center; gap: 5px;
+  background: var(--accent-safe);
+  color: #0a1a12;
+  font-weight: 800; font-size: 0.72rem; letter-spacing: 0.3px;
+  padding: 5px 12px; border-radius: 7px;
+  box-shadow: 0 2px 10px rgba(61,255,160,0.25);
+  animation: shield-pop 1s infinite ease-in-out;
+  align-self: flex-start;
+}
+
+.fever-indicator {
+  display: inline-flex; align-items: center; gap: 5px;
+  background: var(--accent-fever);
+  color: #1a0e00;
+  font-weight: 900; font-size: 0.75rem; letter-spacing: 0.5px;
+  padding: 5px 14px; border-radius: 7px;
+  box-shadow: 0 3px 14px rgba(255,184,0,0.5);
+  animation: fever-pulse 0.5s infinite ease-in-out alternate;
+  align-self: flex-start;
+}
+
+@keyframes shield-pop {
+  0%,100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.03); opacity: 0.88; }
+}
+
+@keyframes fever-pulse {
+  from { transform: scale(1); box-shadow: 0 3px 14px rgba(255,184,0,0.5); }
+  to   { transform: scale(1.05); box-shadow: 0 4px 22px rgba(255,184,0,0.8); }
+}
+
+/* Barre de mission HUD */
+.mission-bar {
+  width: 100%;
+  display: flex; align-items: center; gap: 8px;
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.07);
+  border-radius: 8px;
+  padding: 6px 10px;
+  margin-top: 2px;
+}
+
+#mission-text {
+  font-size: 0.65rem; font-weight: 600; color: var(--text-dim);
+  flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.mission-progress-track {
+  width: 60px; height: 4px;
+  background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden;
+}
+
+.mission-progress-fill {
+  height: 100%; background: var(--accent-gold); border-radius: 2px;
+  transition: width 0.3s ease;
+}
+
+#mission-count {
+  font-size: 0.65rem; font-weight: 700; color: var(--accent-gold);
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   2. ÉCRAN TITRE
+   ========================================================================== */
+#start-screen {
+  background: radial-gradient(ellipse at 50% 20%, rgba(91,140,255,0.12) 0%, rgba(13,14,24,0.97) 65%);
+  justify-content: space-between;
+}
+
+.title-container {
+  margin-top: 10%;
+  text-align: center; position: relative;
+}
+
+.title-glow {
+  position: absolute; top: 50%; left: 50%;
+  transform: translate(-50%,-50%);
+  width: 160px; height: 160px;
+  background: radial-gradient(circle, rgba(91,140,255,0.18) 0%, transparent 70%);
+  filter: blur(28px); pointer-events: none;
+}
+
+.game-title {
+  font-size: clamp(2.8rem,11.5vw,3.8rem);
+  font-weight: 900; line-height: 0.92;
+  color: var(--text-primary);
+  text-shadow: 0 6px 24px rgba(0,0,0,0.7);
+}
+
+.accent-text { color: var(--accent-main); }
+
+.game-subtitle {
+  font-size: 0.8rem; letter-spacing: 2px;
+  margin-top: 10px; color: var(--text-dim); font-weight: 500;
+}
+
+/* Stats Row */
+.start-mid-block {
+  display: flex; flex-direction: column;
+  align-items: center; gap: 12px;
+  width: 100%;
+}
+
+.stats-row {
+  display: flex; gap: 10px; width: 100%;
+}
+
+.stat-card {
+  flex: 1;
+  background: var(--bg-mid);
+  border: 1px solid rgba(255,255,255,0.07);
+  border-radius: 14px;
+  padding: 12px 10px;
+  display: flex; flex-direction: column; align-items: center;
+  box-shadow: var(--shadow-soft);
+}
+
+.stat-label {
+  font-size: 0.62rem; font-weight: 700;
+  color: var(--text-dim); letter-spacing: 1px; text-transform: uppercase;
+}
+
+.stat-value {
+  font-size: 1.8rem; font-weight: 900;
+  color: var(--text-primary); line-height: 1.1;
+}
+
+.stat-value.gold { color: var(--accent-gold); }
+
+/* Mission start card */
+.start-mission-card {
+  width: 100%;
+  background: rgba(245,200,66,0.08);
+  border: 1px solid rgba(245,200,66,0.25);
+  border-radius: 12px;
+  padding: 10px 14px;
+  display: flex; align-items: center; gap: 10px;
+}
+
+.mission-label-title {
+  font-size: 0.65rem; font-weight: 800;
+  color: var(--accent-gold); white-space: nowrap;
+  letter-spacing: 0.5px;
+}
+
+.start-mission-text {
+  flex: 1; font-size: 0.75rem; font-weight: 600; color: var(--text-primary);
+}
+
+.start-mission-reward {
+  font-size: 0.75rem; font-weight: 800;
+  color: var(--accent-gold); white-space: nowrap;
+}
+
+/* ── Tutoriel main glissante ── */
+.tutorial-tip {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+}
+
+.hand-slide-container {
+  position: relative;
+  width: 110px; height: 36px;
+  display: flex; align-items: center;
+}
+
+.hand-slide-track {
+  width: 100%; height: 2px;
+  background: rgba(91,140,255,0.3);
+  border-radius: 2px;
+}
+
+.hand-emoji {
+  position: absolute;
+  font-size: 1.5rem;
+  animation: hand-slide 2s infinite ease-in-out;
+  left: 0;
+}
+
+@keyframes hand-slide {
+  0%   { left: 0;    opacity: 1; transform: rotate(-10deg); }
+  45%  { left: 70px; opacity: 1; transform: rotate(10deg); }
+  50%  { left: 70px; opacity: 0; }
+  51%  { left: 0;    opacity: 0; }
+  60%  { opacity: 1; }
+  100% { left: 0;    opacity: 1; transform: rotate(-10deg); }
+}
+
+.tutorial-label {
+  font-size: 0.82rem; font-weight: 500; color: var(--text-dim);
+}
+
+/* ── Actions titre ── */
+.start-actions {
+  width: 100%;
+  display: flex; flex-direction: column;
+  align-items: center; gap: 10px;
+}
+
+/* ==========================================================================
+   3. BOUTONS
+   ========================================================================== */
+.primary-btn {
+  width: 100%; max-width: 320px; height: 56px;
+  border-radius: 14px; border: none;
+  background: var(--accent-main);
+  color: #fff;
+  font-family: var(--font-main);
+  font-size: 1.05rem; font-weight: 800; letter-spacing: 0.5px;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(91,140,255,0.35);
+  display: flex; align-items: center; justify-content: center;
+  transition: transform 0.08s ease, filter 0.15s ease;
+}
+.primary-btn:active { transform: scale(0.95); filter: brightness(1.12); }
+
+.pulse-anim { animation: pulse-button 2.4s infinite ease-in-out; }
+@keyframes pulse-button {
+  0%,100% { transform: scale(1); }
+  50% { transform: scale(1.028); }
+}
+
+.secondary-btn {
+  width: 100%; max-width: 320px; height: 46px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(255,255,255,0.14);
+  background: rgba(255,255,255,0.05);
+  color: var(--text-primary);
+  font-family: var(--font-main);
+  font-size: 0.9rem; font-weight: 700;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  gap: 6px;
+  transition: transform 0.08s ease, background 0.15s ease;
+}
+.secondary-btn:active { transform: scale(0.96); background: rgba(255,255,255,0.1); }
+
+/* ==========================================================================
+   4. ÉCRAN GAME OVER
+   ========================================================================== */
+#gameover-screen {
+  background: rgba(10,11,20,0.9);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  justify-content: center;
+}
+
+.gameover-card {
+  width: 100%; max-width: 340px;
+  background: var(--bg-mid);
+  border: 1px solid rgba(255,255,255,0.07);
+  border-radius: 20px;
+  padding: 24px 18px;
+  display: flex; flex-direction: column; align-items: center;
+  box-shadow: var(--shadow-card);
+  position: relative; overflow: hidden;
+}
+
+.new-record-tag {
+  position: absolute; top: -1px; left: 50%;
+  transform: translateX(-50%);
+  background: var(--accent-gold); color: #1a1200;
+  font-size: 0.6rem; font-weight: 800; letter-spacing: 1px;
+  padding: 4px 18px; border-radius: 0 0 10px 10px;
+  animation: tag-bounce 1.2s infinite ease-in-out;
+}
+@keyframes tag-bounce {
+  0%,100% { transform: translateX(-50%) translateY(0); }
+  50%     { transform: translateX(-50%) translateY(2px); }
+}
+
+.gameover-title {
+  font-size: 1.35rem; font-weight: 800; letter-spacing: 0.5px;
+  margin-top: 18px; margin-bottom: 16px;
+  color: var(--text-primary);
+}
+
+.results-grid {
+  width: 100%;
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 10px; margin-bottom: 10px;
+}
+
+.result-box {
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 12px; padding: 12px 10px;
+  display: flex; flex-direction: column; align-items: center;
+}
+
+.result-label {
+  font-size: 0.62rem; font-weight: 700;
+  color: var(--text-dim); letter-spacing: 0.5px; text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.result-value { font-size: 1.9rem; font-weight: 900; color: var(--text-primary); }
+
+/* Gemmes gagnées */
+.gems-earned-row {
+  width: 100%;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 12px;
+  background: rgba(245,200,66,0.08);
+  border: 1px solid rgba(245,200,66,0.2);
+  border-radius: 10px;
+  margin-bottom: 8px;
+}
+.gems-earned-label { font-size: 0.72rem; font-weight: 600; color: var(--text-dim); }
+.gems-earned-value { font-size: 1rem; font-weight: 900; color: var(--accent-gold); }
+
+/* Mission complétée */
+.go-mission-banner {
+  width: 100%;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  background: rgba(245,200,66,0.12);
+  border: 1px solid rgba(245,200,66,0.3);
+  border-radius: 10px; padding: 8px 12px;
+  font-size: 0.78rem; font-weight: 700;
+  color: var(--text-primary); margin-bottom: 12px;
+}
+.mission-bonus { color: var(--accent-gold); font-weight: 900; }
+
+/* Stack boutons */
+.actions-stack {
+  width: 100%; display: flex; flex-direction: column; gap: 9px;
+}
+
+.ad-btn {
+  width: 100%; height: 54px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(255,255,255,0.12);
+  background: rgba(255,255,255,0.05);
+  color: var(--text-primary);
+  display: flex; align-items: center; gap: 10px;
+  cursor: pointer; padding: 0 14px;
+  transition: transform 0.08s ease, background 0.15s ease;
+}
+.ad-btn:active { transform: scale(0.96); background: rgba(255,255,255,0.1); }
+.ad-btn.disabled { opacity: 0.35; pointer-events: none; filter: grayscale(0.7); }
+
+.double-gems-btn {
+  width: 100%; height: 54px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(245,200,66,0.5);
+  background: rgba(245,200,66,0.08);
+  color: var(--text-primary);
+  display: flex; align-items: center; gap: 10px;
+  cursor: pointer; padding: 0 14px;
+  transition: transform 0.08s ease, background 0.15s ease;
+}
+.double-gems-btn:active { transform: scale(0.96); background: rgba(245,200,66,0.18); }
+.double-gems-btn.disabled { opacity: 0.35; pointer-events: none; filter: grayscale(0.7); }
+
+.ad-icon { font-size: 1.3rem; }
+
+.ad-text-group { display: flex; flex-direction: column; text-align: left; }
+.ad-btn-title { font-size: 0.88rem; font-weight: 800; letter-spacing: 0.3px; color: var(--text-primary); }
+.ad-btn-subtitle { font-size: 0.63rem; color: var(--text-dim); }
+
+/* ==========================================================================
+   5. MODALE SKINS
+   ========================================================================== */
+.modal-layer {
+  background: rgba(5,6,14,0.95);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  justify-content: center; z-index: 50;
+}
+
+.modal-card {
+  width: 92%; max-width: 360px;
+  background: var(--bg-mid);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 20px;
+  padding: 20px 16px;
+  box-shadow: var(--shadow-card);
+}
+
+.modal-header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.modal-title { font-size: 1.2rem; font-weight: 800; color: var(--text-primary); }
+
+.close-btn {
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.1);
+  color: var(--text-dim);
+  width: 34px; height: 34px; border-radius: 8px;
+  font-size: 0.85rem; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.15s;
+}
+.close-btn:active { background: rgba(255,255,255,0.15); }
+
+.modal-gems-info {
+  font-size: 0.75rem; font-weight: 700;
+  color: var(--accent-gold); margin-bottom: 14px;
+}
+
+.skins-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+}
+
+.skin-card {
+  background: rgba(255,255,255,0.04);
+  border: 1.5px solid rgba(255,255,255,0.08);
+  border-radius: 14px;
+  padding: 14px 8px;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.2s ease;
+  position: relative;
+}
+.skin-card:active { transform: scale(0.96); }
+.skin-card.selected { border-color: var(--accent-main); background: rgba(91,140,255,0.1); }
+.skin-card.locked { opacity: 0.65; }
+
+.skin-orb {
+  width: 40px; height: 40px; border-radius: 50%;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+}
+
+.skin-name {
+  font-size: 0.6rem; font-weight: 700;
+  color: var(--text-primary); text-align: center;
+  letter-spacing: 0.3px;
+}
+
+.skin-cost {
+  font-size: 0.65rem; font-weight: 800;
+  color: var(--accent-gold);
+}
+
+.skin-unlocked-tag {
+  position: absolute; top: 6px; right: 6px;
+  font-size: 0.55rem; color: var(--accent-safe);
+  font-weight: 800;
+}
+
+/* ==========================================================================
+   6. MODALE PUB
+   ========================================================================== */
+.ad-modal-content {
+  width: 88%; max-width: 320px;
+  display: flex; flex-direction: column; align-items: center; gap: 14px;
+}
+
+.ad-badge {
+  font-size: 0.62rem; letter-spacing: 0.5px;
+  color: var(--text-dim); background: rgba(255,255,255,0.06);
+  padding: 4px 10px; border-radius: 5px; text-transform: uppercase;
+}
+
+.ad-player-box {
+  width: 100%; height: 185px;
+  background: var(--bg-mid);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 16px;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 12px;
+}
+
+.ad-spinner {
+  width: 40px; height: 40px;
+  border: 3px solid rgba(255,255,255,0.08);
+  border-top-color: var(--accent-main);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.ad-timer { font-size: 1rem; font-weight: 700; color: var(--text-primary); }
+.ad-sponsor-text { font-size: 0.72rem; color: var(--text-dim); }
+
+.ad-progress-bar {
+  width: 100%; height: 5px;
+  background: rgba(255,255,255,0.08); border-radius: 3px; overflow: hidden;
+}
+.ad-progress-fill {
+  width: 0%; height: 100%;
+  background: var(--accent-main); transition: width 3s linear;
+}

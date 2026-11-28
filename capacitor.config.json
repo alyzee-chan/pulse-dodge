@@ -1,0 +1,11 @@
+{
+  "appId": "com.pulsedodge.game",
+  "appName": "Pulse Dodge",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "plugins": {
+    "AdMob": {
+      "appId": "ca-app-pub-3940256099942544~3347511713"
+    }
+  }
+}

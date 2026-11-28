@@ -1,0 +1,26 @@
+# Dépendances Node
+node_modules/
+
+# Builds Android/iOS générés (reconstruits par CI)
+android/app/build/
+android/.gradle/
+android/build/
+ios/App/Pods/
+ios/App/build/
+ios/.xcode.env.local
+
+# Capacitor (régénérés par cap sync)
+# android/ et ios/ sont CONSERVÉS (projet natif engagé)
+
+# Logs & debug
+npm-debug.log*
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/settings.json
+.idea/
+*.iml
