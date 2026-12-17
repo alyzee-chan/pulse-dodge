@@ -151,12 +151,59 @@ html, body {
   justify-content: center;
 }
 
+.lives-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(17, 19, 34, 0.84);
+  border: 1px solid rgba(255, 61, 99, 0.28);
+  padding: 5px 10px;
+  border-radius: 9px;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.lives-pill.life-lost {
+  transform: scale(1.12);
+  border-color: var(--accent-hot);
+  background: rgba(255, 61, 99, 0.22);
+}
+
+.lives-label {
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  color: var(--text-dim);
+}
+
+.lives-hearts {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.heart-icon {
+  color: rgba(255, 255, 255, 0.18);
+  transition: color 0.18s ease, transform 0.18s ease, opacity 0.18s ease;
+}
+
+.heart-icon.active {
+  color: var(--accent-hot);
+  filter: drop-shadow(0 0 4px rgba(255, 61, 99, 0.55));
+}
+
+.lives-count {
+  font-size: 0.72rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
 .combo-badge {
   background: var(--accent-hot);
-  padding: 5px 12px;
+  padding: 3px 9px;
   border-radius: 6px;
   font-weight: 900;
-  font-size: 0.9rem;
+  font-size: 0.8rem;
   letter-spacing: 0.5px;
   color: #fff;
   box-shadow: 0 3px 12px rgba(255, 61, 99, 0.38);
@@ -504,6 +551,19 @@ html, body {
   flex-direction: column;
   align-items: center;
   gap: 10px;
+}
+
+.secondary-actions-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.secondary-actions-row .secondary-btn {
+  font-size: 0.78rem;
+  letter-spacing: 0.4px;
+  padding: 0 8px;
 }
 
 /* ==========================================================================
@@ -939,4 +999,91 @@ html, body {
   height: 100%;
   background: var(--accent-main);
   transition: width 3s linear;
+}
+
+/* ==========================================================================
+   7. MODALES PAUSE & GUIDE POUVOIRS
+   ========================================================================== */
+.pause-card {
+  max-width: 320px;
+  text-align: center;
+}
+
+.pause-card .modal-header {
+  justify-content: center;
+}
+
+.pause-subtitle {
+  font-size: 0.76rem;
+  color: var(--text-dim);
+  margin-bottom: 16px;
+  line-height: 1.4;
+}
+
+.guide-card {
+  max-width: 365px;
+  max-height: 86dvh;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 14px;
+}
+
+.guide-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  margin-bottom: 14px;
+  overflow-y: auto;
+}
+
+.guide-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 10px;
+}
+
+.guide-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.guide-icon.blue  { background: rgba(79, 131, 255, 0.16); color: var(--accent-main); }
+.guide-icon.red   { background: rgba(255, 61, 99, 0.16);  color: var(--accent-hot); }
+.guide-icon.safe  { background: rgba(46, 232, 150, 0.16); color: var(--accent-safe); }
+.guide-icon.gold  { background: rgba(245, 200, 66, 0.16); color: var(--accent-gold); }
+.guide-icon.fever { background: rgba(255, 170, 0, 0.18);  color: var(--accent-fever); }
+.guide-icon.cyan  { background: rgba(125, 211, 252, 0.15);color: #7dd3fc; }
+
+.guide-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.guide-text strong {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.guide-text span {
+  font-size: 0.69rem;
+  line-height: 1.32;
+  color: var(--text-dim);
+}
+
+.guide-action-btn {
+  height: 44px;
+  flex-shrink: 0;
 }

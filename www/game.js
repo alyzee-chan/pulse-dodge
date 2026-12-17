@@ -2,10 +2,11 @@
  * ============================================================================
  * PULSE DODGE — MOTEUR DE JEU MOBILE HAUTE RÉACTIVITÉ
  * ============================================================================
- * Optimisé Android / Capacitor :
- * - Contrôle tactile déporté en zone basse (zéro occlusion par le pouce)
- * - Suivi 1:1 sans latence + rendu 60/120 FPS sans goulot shadowBlur
- * - Capacitor Haptics natif & Google AdMob (100% gratuit avec fallback sûr)
+ * - Arrêt strict en arrière-plan (pause auto, rAF coupé, AudioContext suspendu)
+ * - 3 vies clairement affichées (cœurs + compteur) + bouclier post-impact
+ * - Courbe de difficulté progressive et juste (déblocage par paliers)
+ * - Guide interactif des mécaniques et pouvoirs + orbes Bouclier collectables
+ * - Contrôle tactile déporté en zone basse (suivi 1:1 sans latence)
  */
 (function () {
   'use strict';
@@ -195,7 +196,7 @@
   const GEM_SVG = '<svg viewBox="0 0 24 24" width="10" height="10" fill="currentColor" style="flex-shrink:0"><polygon points="12 2 21 12 12 22 3 12"></polygon></svg>';
 
   /* ==========================================================================
-     1. SOUND MANAGER
+     1. SOUND MANAGER (SUSPENSION PROPRE EN ARRIÈRE-PLAN)
      ========================================================================== */
   class SoundManager {
     constructor() {
@@ -207,23 +208,41 @@
 
     _init() {
       if (this.ctx) {
-        if (this.ctx.state === 'suspended') this.ctx.resume();
+        if (!this.isMuted && !document.hidden && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
         return;
       }
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       this.ctx = new AC();
-      if (this.ctx.state === 'suspended') this.ctx.resume();
+      if (!this.isMuted && !document.hidden && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+    }
+
+    suspend() {
+      if (this.ctx && this.ctx.state === 'running') {
+        this.ctx.suspend().catch(() => {});
+      }
+    }
+
+    resumeIfAllowed() {
+      if (this.ctx && !this.isMuted && !document.hidden && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
     }
 
     toggleMute() {
       this.isMuted = !this.isMuted;
       localStorage.setItem('pulse_muted', this.isMuted);
+      if (this.isMuted) this.suspend();
+      else this.resumeIfAllowed();
       return this.isMuted;
     }
 
     _osc(freq, type, duration, gain, freqEnd) {
-      if (this.isMuted || !this.ctx) return;
+      if (this.isMuted || !this.ctx || document.hidden || this.ctx.state !== 'running') return;
       const o = this.ctx.createOscillator();
       const g = this.ctx.createGain();
       const t = this.ctx.currentTime;
@@ -245,6 +264,11 @@
       this._osc(f, 'triangle', 0.16, 0.24, f * 1.45);
     }
 
+    playShieldPickup() {
+      this._init();
+      this._osc(520, 'sine', 0.18, 0.22, 860);
+    }
+
     playFeverCollect() {
       this._init();
       this._osc(880, 'triangle', 0.1, 0.28, 1220);
@@ -255,9 +279,14 @@
       this._osc(960, 'sine', 0.11, 0.11, 1420);
     }
 
+    playLifeLost() {
+      this._init();
+      this._osc(240, 'sawtooth', 0.22, 0.24, 95);
+    }
+
     playHit() {
       this._init();
-      if (!this.ctx) return;
+      if (!this.ctx || this.isMuted || document.hidden) return;
       this._osc(155, 'triangle', 0.34, 0.45, 32);
       const t = this.ctx.currentTime;
       const buf = this.ctx.createBuffer(1, this.ctx.sampleRate * 0.14, this.ctx.sampleRate);
@@ -280,7 +309,7 @@
 
     playFeverStart() {
       this._init();
-      if (!this.ctx) return;
+      if (!this.ctx || this.isMuted || document.hidden) return;
       [440, 659.25, 880, 1174.66].forEach((f, i) => {
         setTimeout(() => this._osc(f, 'sine', 0.28, 0.18, f * 1.18), i * 55);
       });
@@ -288,6 +317,7 @@
 
     playRevive() {
       this._init();
+      if (!this.ctx || this.isMuted || document.hidden) return;
       [440, 554.37, 659.25, 880].forEach((f, i) => {
         setTimeout(() => this._osc(f, 'sine', 0.26, 0.18), i * 70);
       });
@@ -300,6 +330,7 @@
 
     playUnlock() {
       this._init();
+      if (!this.ctx || this.isMuted || document.hidden) return;
       [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
         setTimeout(() => this._osc(f, 'triangle', 0.18, 0.16, f * 1.25), i * 65);
       });
@@ -307,7 +338,7 @@
   }
 
   /* ==========================================================================
-     2. PARTICLE SYSTEM (SANS SHADOWBLUR — ULTRA FLUIDE)
+     2. PARTICLE SYSTEM
      ========================================================================== */
   class ParticleSystem {
     constructor() {
@@ -408,8 +439,8 @@
       for (let i = 0; i < this.popups.length; i++) {
         const p = this.popups[i];
         const a = Math.max(0, p.alpha);
-        ctx.font = `900 ${Math.round(15 * p.scale)}px Outfit, sans-serif`;
-        ctx.globalAlpha = a * 0.65;
+        ctx.font = `900 ${Math.round(14.5 * p.scale)}px Outfit, sans-serif`;
+        ctx.globalAlpha = a * 0.7;
         ctx.fillStyle = '#05060c';
         ctx.fillText(p.text, p.x + 1, p.y + 1.5);
         ctx.globalAlpha = a;
@@ -427,25 +458,30 @@
   }
 
   /* ==========================================================================
-     3. PATTERN GENERATOR — OBSTACLES AFFINÉS & ÉQUILIBRÉS
+     3. PATTERN GENERATOR — DIFFICULTÉ PROGRESSIVE & ÉQUILIBRÉE
      ========================================================================== */
   class PatternGenerator {
-    generate(width, difficulty) {
-      const baseSpeed = 215 + Math.min(difficulty, 2.8) * 78;
+    generate(width, difficulty, gameTime) {
+      // Vitesse douce au début (150 px/s) montant progressivement sur ~3 minutes
+      const baseSpeed = 150 + Math.min(difficulty, 2.2) * 54;
       const color1 = '#ff3d63';
       const color2 = '#e1284e';
       const col = () => (Math.random() > 0.5 ? color1 : color2);
-      const spd = () => baseSpeed + (Math.random() * 54 - 27);
+      const spd = () => baseSpeed + (Math.random() * 38 - 19);
 
-      const pool = ['single', 'single', 'wall_gap', 'diagonal_rain', 'laser'];
-      if (difficulty > 1) pool.push('wall_gap', 'laser');
-      if (difficulty > 2) pool.push('diagonal_rain', 'laser');
+      // Déblocage progressif des mécaniques d'obstacles selon le temps de jeu
+      const pool = ['single', 'single'];
+      if (gameTime >= 12) pool.push('wall_gap');
+      if (gameTime >= 28) pool.push('diagonal_rain');
+      if (gameTime >= 48) pool.push('laser');
+      if (gameTime >= 85) pool.push('wall_gap', 'diagonal_rain');
+      if (gameTime >= 125) pool.push('laser');
 
       const type = pool[Math.floor(Math.random() * pool.length)];
 
       switch (type) {
         case 'wall_gap':      return this._wallGap(width, spd, col);
-        case 'diagonal_rain': return this._diagonalRain(width, spd, col);
+        case 'diagonal_rain': return this._diagonalRain(width, spd, col, gameTime);
         case 'laser':         return this._laser(width, baseSpeed);
         default:              return [this._single(width, spd, col)];
       }
@@ -467,21 +503,21 @@
     }
 
     _single(width, spd, col) {
-      const r = Math.random() * 8 + 13; // Boules légèrement plus petites (13..21px)
+      const r = Math.random() * 7 + 12.5;
       return this._mkObs(
         Math.random() * (width - r * 2) + r,
         -35,
         ['CIRCLE', 'RECT', 'ROTATING_BLADE'][Math.floor(Math.random() * 3)],
         spd(),
         r,
-        (Math.random() - 0.5) * 4,
+        (Math.random() - 0.5) * 3.5,
         col()
       );
     }
 
     _wallGap(width, spd, col) {
-      const r = 14; // Perles plus fines et propres (14px au lieu de 20px)
-      const gap = Math.max(96, Math.min(width * 0.34, 118)); // > 4.3x diamètre joueur (22px)
+      const r = 13.5;
+      const gap = Math.max(104, Math.min(width * 0.35, 122));
       const gapX = Math.random() * (width - gap - 36) + 18;
       const obs = [];
       let x = r + 4;
@@ -497,25 +533,25 @@
       return obs;
     }
 
-    _diagonalRain(width, spd, col) {
-      const count = 4;
+    _diagonalRain(width, spd, col, gameTime) {
+      const count = gameTime > 75 ? 4 : 3;
       const obs = [];
       const startX = Math.random() * (width / 2);
       const step = width / (count + 1);
       for (let i = 0; i < count; i++) {
-        const r = Math.random() * 5 + 11.5; // 11.5..16.5px
+        const r = Math.random() * 4.5 + 11;
         const x = (startX + i * step) % (width - r * 2) + r;
-        obs.push(this._mkObs(x, -35 - i * 58, 'CIRCLE', spd() * 0.9, r, 0, col()));
+        obs.push(this._mkObs(x, -35 - i * 68, 'CIRCLE', spd() * 0.88, r, 0, col()));
       }
       return obs;
     }
 
     _laser(width, baseSpeed) {
       const x = Math.random() * (width - 40) + 20;
-      const obs = this._mkObs(x, -50, 'LASER_HUNTER', baseSpeed * 1.4, 10.5, 0, '#ff3d63');
+      const obs = this._mkObs(x, -50, 'LASER_HUNTER', baseSpeed * 1.22, 10, 0, '#ff3d63');
       obs.isLaser = true;
       obs.laserWarning = true;
-      obs.laserTimer = 0.85;
+      obs.laserTimer = 1.15; // Préavis lisible et équitable
       obs.targetX = x;
       return [obs];
     }
@@ -577,10 +613,13 @@
       this.totalGems     = parseInt(localStorage.getItem('pulse_total_gems') || '0', 10);
       this.unlockedSkins = JSON.parse(localStorage.getItem('pulse_skins') || '["default"]');
       this.currentSkin   = localStorage.getItem('pulse_current_skin') || 'default';
+      this.hasSeenGuide  = localStorage.getItem('pulse_guide_seen') === '1';
 
       this.state = 'START';
       this.score = 0;
       this._lastShownScore = -1;
+      this.maxLives = 3;
+      this.lives    = 3;
       this.combo = 1;
       this.comboGemsCollected = 0;
       this.sessionGems = 0;
@@ -589,9 +628,8 @@
 
       this.feverMode = false;
       this.feverTimer = 0;
-      this.FEVER_DURATION = 4;
+      this.FEVER_DURATION = 4.5;
 
-      // Orbe joueur plus fine (11px au lieu de 14.5px) et hitbox tolérante (78%)
       this.player = {
         x: 0,
         y: 0,
@@ -604,13 +642,11 @@
         maxTrail: 12,
       };
 
-      // Géométrie Arène / Zone Tactile dédiée en bas
       this.width = 360;
       this.height = 720;
       this.controlZoneHeight = 122;
       this.arenaHeight = 598;
 
-      // État des entrées (1:1 delta sans latence)
       this.isTouchActive = false;
       this.activeTouchId = null;
       this.isMouseDown = false;
@@ -624,22 +660,31 @@
 
       this.obstacleSpawnTimer    = 0;
       this.collectibleSpawnTimer = 0;
+      this.shieldSpawnTimer      = 0;
       this.gameTime              = 0;
       this.shakeIntensity        = 0;
       this.bgFlashIntensity      = 0;
       this.lastTimestamp         = 0;
       this.adCallback            = null;
+      this._pendingStartFromGuide = false;
+
+      this._isBackgrounded = document.hidden;
+      this._rafId = null;
 
       this._cacheUI();
       this._bindEvents();
+      this._bindLifecycleEvents();
       this.resize();
       this._initStars();
       this._refreshAllUI();
       this._buildSkinsGrid();
       this._updateMissionUI();
+      this._updateLivesUI(false);
 
       this.loop = this.loop.bind(this);
-      requestAnimationFrame(this.loop);
+      if (!this._isBackgrounded) {
+        this._rafId = requestAnimationFrame(this.loop);
+      }
     }
 
     _cacheUI() {
@@ -647,6 +692,9 @@
       this.hud                = $('hud');
       this.hudScore           = $('hud-score');
       this.hudGems            = $('hud-gems');
+      this.livesPill          = $('lives-pill');
+      this.livesHearts        = Array.from(document.querySelectorAll('#lives-hearts .heart-icon'));
+      this.livesCount         = $('lives-count');
       this.comboBadge         = $('combo-badge');
       this.comboMultiplier    = $('combo-multiplier');
       this.invulnerableBanner = $('invulnerable-banner');
@@ -673,11 +721,22 @@
       this.btnRestart         = $('btn-restart');
       this.btnAdContinue      = $('btn-ad-continue');
       this.btnDoubleGems      = $('btn-double-gems');
+      this.btnPause           = $('btn-pause');
       this.btnSound           = $('btn-sound');
       this.btnSkins           = $('btn-skins');
+      this.btnGuide           = $('btn-guide');
       this.btnCloseSkins      = $('btn-close-skins');
       this.iconSoundOn        = $('icon-sound-on');
       this.iconSoundOff       = $('icon-sound-off');
+
+      this.pauseModal         = $('pause-modal');
+      this.btnResume          = $('btn-resume');
+      this.btnPauseGuide      = $('btn-pause-guide');
+      this.btnPauseQuit       = $('btn-pause-quit');
+
+      this.guideModal         = $('guide-modal');
+      this.btnCloseGuide      = $('btn-close-guide');
+      this.btnGuideAction     = $('btn-guide-action');
 
       this.adModal            = $('ad-modal');
       this.adCountdown        = $('ad-countdown');
@@ -688,8 +747,133 @@
       this.modalTotalGems     = $('modal-total-gems');
     }
 
+    _clearInputs() {
+      this.activeTouchId = null;
+      this.isTouchActive = false;
+      this.isMouseDown = false;
+      this.keys.left = false;
+      this.keys.right = false;
+      this.keys.up = false;
+      this.keys.down = false;
+    }
+
+    _bindLifecycleEvents() {
+      const handleBg = () => this._onBackground();
+      const handleFg = () => this._onForeground();
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) handleBg();
+        else handleFg();
+      });
+
+      window.addEventListener('blur', handleBg);
+      window.addEventListener('pagehide', handleBg);
+      window.addEventListener('focus', handleFg);
+      window.addEventListener('pageshow', handleFg);
+
+      // Événements natifs Capacitor / Cordova Android & iOS
+      document.addEventListener('pause', handleBg, false);
+      document.addEventListener('resume', handleFg, false);
+
+      if (window.Capacitor?.Plugins?.App?.addListener) {
+        try {
+          window.Capacitor.Plugins.App.addListener('appStateChange', ({ isActive }) => {
+            if (isActive) handleFg();
+            else handleBg();
+          });
+        } catch (e) {}
+      }
+    }
+
+    _onBackground() {
+      this._isBackgrounded = true;
+      if (this._rafId !== null) {
+        cancelAnimationFrame(this._rafId);
+        this._rafId = null;
+      }
+      this._clearInputs();
+      this.sound.suspend();
+      if (this.state === 'PLAYING') {
+        this.pauseGame(true);
+      }
+    }
+
+    _onForeground() {
+      if (document.hidden) return;
+      this._isBackgrounded = false;
+      this.lastTimestamp = 0;
+      if (this.state === 'PLAYING') {
+        this.sound.resumeIfAllowed();
+      }
+      if (this._rafId === null) {
+        this._rafId = requestAnimationFrame(this.loop);
+      }
+    }
+
+    pauseGame(silent = false) {
+      if (this.state !== 'PLAYING') return;
+      this.state = 'PAUSED';
+      this._clearInputs();
+      this.pauseModal.classList.remove('hidden');
+      this.adManager.showBanner();
+      if (!silent) {
+        this.haptics.light();
+        this.sound.playClick();
+      }
+    }
+
+    resumeGame() {
+      if (this.state !== 'PAUSED') return;
+      this.pauseModal.classList.add('hidden');
+      this.state = 'PLAYING';
+      this.lastTimestamp = 0;
+      this.adManager.hideBanner();
+      this.sound.resumeIfAllowed();
+      this.haptics.light();
+      this.sound.playClick();
+      // Courte protection de reprise (1.2s) pour éviter un choc instantané au retour
+      this.player.isInvulnerable = true;
+      this.player.invulnerableTimer = Math.max(this.player.invulnerableTimer, 1.2);
+      this.invulnerableBanner.classList.remove('hidden');
+      if (!this._isBackgrounded && this._rafId === null) {
+        this._rafId = requestAnimationFrame(this.loop);
+      }
+    }
+
+    quitToMenu() {
+      this._clearInputs();
+      this.pauseModal.classList.add('hidden');
+      this.guideModal.classList.add('hidden');
+      this.hud.classList.add('hidden');
+      this.invulnerableBanner.classList.add('hidden');
+      this.feverBanner.classList.add('hidden');
+      this.gameoverScreen.classList.add('hidden');
+      this.obstacles.length = 0;
+      this.collectibles.length = 0;
+      this.particles.clear();
+      this.state = 'START';
+      this.startScreen.classList.remove('hidden');
+      this.adManager.showBanner();
+      this._refreshAllUI();
+    }
+
+    _openGuideModal(startAfter = false) {
+      this._pendingStartFromGuide = startAfter;
+      this.btnGuideAction.querySelector('span').textContent = startAfter ? "C'EST PARTI" : 'COMPRIS';
+      this.guideModal.classList.remove('hidden');
+    }
+
+    _closeGuideModal() {
+      this.guideModal.classList.add('hidden');
+      localStorage.setItem('pulse_guide_seen', '1');
+      this.hasSeenGuide = true;
+      if (this._pendingStartFromGuide) {
+        this._pendingStartFromGuide = false;
+        this.startGame();
+      }
+    }
+
     _applyInputDelta(dx, dy) {
-      // Gain 1.25x en X : un mouvement confortable du pouce dans la zone basse couvre toute l'arène
       this.player.targetX += dx * 1.25;
       this.player.targetY += dy * 0.95;
       this._clampTargets();
@@ -714,7 +898,6 @@
         };
       };
 
-      // ── Contrôle tactile natif haute réactivité (zéro délai WebView) ──
       this.canvas.addEventListener('touchstart', (e) => {
         if (this.state !== 'PLAYING') return;
         e.preventDefault();
@@ -740,7 +923,6 @@
             this.lastInputX = pos.x;
             this.lastInputY = pos.y;
             this._applyInputDelta(dx, dy);
-            // Application immédiate 1:1 sans latence
             this.player.x = this.player.targetX;
             this.player.y = this.player.targetY;
             break;
@@ -760,7 +942,6 @@
       this.canvas.addEventListener('touchend', endTouch, { passive: true });
       this.canvas.addEventListener('touchcancel', endTouch, { passive: true });
 
-      // ── Contrôle souris (PC / émulateur) ──
       this.canvas.addEventListener('mousedown', (e) => {
         if (this.state !== 'PLAYING') return;
         this.isMouseDown = true;
@@ -789,12 +970,15 @@
         }
       });
 
-      // ── Contrôle clavier optionnel ──
       window.addEventListener('keydown', (e) => {
         if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'q') this.keys.left = true;
         if (e.key === 'ArrowRight' || e.key === 'd') this.keys.right = true;
         if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'z') this.keys.up = true;
         if (e.key === 'ArrowDown' || e.key === 's') this.keys.down = true;
+        if (e.key === 'Escape' || e.key === 'p') {
+          if (this.state === 'PLAYING') this.pauseGame();
+          else if (this.state === 'PAUSED' && this.guideModal.classList.contains('hidden')) this.resumeGame();
+        }
       });
       window.addEventListener('keyup', (e) => {
         if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'q') this.keys.left = false;
@@ -803,17 +987,58 @@
         if (e.key === 'ArrowDown' || e.key === 's') this.keys.down = false;
       });
 
-      // ── Boutons UI ──
       this.btnStart.addEventListener('click', () => {
         this.haptics.medium();
         this.sound.playClick();
-        this.startGame();
+        if (!this.hasSeenGuide) {
+          this._openGuideModal(true);
+        } else {
+          this.startGame();
+        }
       });
 
       this.btnRestart.addEventListener('click', () => {
         this.haptics.medium();
         this.sound.playClick();
         this.startGame();
+      });
+
+      this.btnPause.addEventListener('click', () => {
+        this.pauseGame();
+      });
+
+      this.btnResume.addEventListener('click', () => {
+        this.resumeGame();
+      });
+
+      this.btnPauseGuide.addEventListener('click', () => {
+        this.haptics.light();
+        this.sound.playClick();
+        this._openGuideModal(false);
+      });
+
+      this.btnPauseQuit.addEventListener('click', () => {
+        this.haptics.medium();
+        this.sound.playClick();
+        this.quitToMenu();
+      });
+
+      this.btnGuide.addEventListener('click', () => {
+        this.haptics.light();
+        this.sound.playClick();
+        this._openGuideModal(false);
+      });
+
+      this.btnCloseGuide.addEventListener('click', () => {
+        this.haptics.light();
+        this.sound.playClick();
+        this._closeGuideModal();
+      });
+
+      this.btnGuideAction.addEventListener('click', () => {
+        this.haptics.medium();
+        this.sound.playClick();
+        this._closeGuideModal();
       });
 
       this.btnAdContinue.addEventListener('click', () => {
@@ -864,13 +1089,12 @@
       this.width  = r.width;
       this.height = r.height;
 
-      // Espace dédié en bas pour le pouce (environ 17% de la hauteur, entre 108px et 144px)
       this.controlZoneHeight = Math.round(Math.max(108, Math.min(this.height * 0.175, 144)));
       this.arenaHeight = this.height - this.controlZoneHeight;
 
       this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 
-      if (this.state === 'PLAYING') {
+      if (this.state === 'PLAYING' || this.state === 'PAUSED') {
         this._clampTargets();
         this.player.x = Math.min(this.player.x, this.width - this.player.radius - 8);
         this.player.y = Math.min(this.player.y, this.arenaHeight - this.player.radius - 14);
@@ -897,6 +1121,17 @@
     _updateSoundIcon() {
       this.iconSoundOn.classList.toggle('hidden', this.sound.isMuted);
       this.iconSoundOff.classList.toggle('hidden', !this.sound.isMuted);
+    }
+
+    _updateLivesUI(animateLoss = false) {
+      for (let i = 0; i < this.livesHearts.length; i++) {
+        this.livesHearts[i].classList.toggle('active', i < this.lives);
+      }
+      this.livesCount.textContent = `${this.lives}/${this.maxLives}`;
+      if (animateLoss) {
+        this.livesPill.classList.add('life-lost');
+        setTimeout(() => this.livesPill.classList.remove('life-lost'), 260);
+      }
     }
 
     _updateMissionUI() {
@@ -986,6 +1221,7 @@
       this.adCountdown.textContent = left;
       setTimeout(() => { this.adProgressFill.style.width = '100%'; }, 50);
       const iv = setInterval(() => {
+        if (this._isBackgrounded) return;
         left--;
         this.adCountdown.textContent = left;
         if (left <= 0) {
@@ -1000,30 +1236,30 @@
       this.state = 'PLAYING';
       this.score = 0;
       this._lastShownScore = 0;
+      this.lives = this.maxLives;
       this.combo = 1;
       this.comboGemsCollected = 0;
       this.sessionGems = 0;
       this.gameTime = 0;
-      this.obstacleSpawnTimer = 0.25;
-      this.collectibleSpawnTimer = 0.6;
+      this.obstacleSpawnTimer = 0.5;
+      this.collectibleSpawnTimer = 0.8;
+      this.shieldSpawnTimer = 0;
       this.hasUsedAdRevive = false;
       this.hasUsedDoubleGems = false;
       this.feverMode = false;
       this.feverTimer = 0;
-      this.activeTouchId = null;
-      this.isTouchActive = false;
-      this.isMouseDown = false;
+      this.lastTimestamp = 0;
+      this._clearInputs();
 
       this.adManager.hideBanner();
 
-      // L'orbe démarre confortablement au-dessus de la zone de contrôle
       this.player.x = this.width / 2;
       this.player.y = this.arenaHeight * 0.78;
       this.player.targetX = this.player.x;
       this.player.targetY = this.player.y;
       this.player.trail = [];
       this.player.isInvulnerable = true;
-      this.player.invulnerableTimer = 1.8;
+      this.player.invulnerableTimer = 2.0;
 
       this.obstacles.length = 0;
       this.collectibles.length = 0;
@@ -1033,6 +1269,8 @@
       this.btnDoubleGems.classList.remove('disabled');
 
       this.startScreen.classList.add('hidden');
+      this.pauseModal.classList.add('hidden');
+      this.guideModal.classList.add('hidden');
       this.gameoverScreen.classList.add('hidden');
       this.hud.classList.remove('hidden');
       this.comboBadge.classList.add('hidden');
@@ -1042,14 +1280,49 @@
       this.feverBanner.classList.add('hidden');
       this.missionBar.classList.remove('hidden');
       this.goMissionBanner.classList.add('hidden');
+      this._updateLivesUI(false);
       this._updateMissionUI();
+    }
+
+    _loseLife(hitObsIndex) {
+      this.lives = Math.max(0, this.lives - 1);
+      this._updateLivesUI(true);
+
+      const hitObs = this.obstacles[hitObsIndex];
+      if (hitObs) {
+        this.particles.createExplosion(hitObs.x, hitObs.y, '#ff3d63', 18);
+        this.obstacles.splice(hitObsIndex, 1);
+      }
+
+      if (this.lives <= 0) {
+        this._gameOver();
+        return;
+      }
+
+      // Nettoie les obstacles trop proches pour éviter un double coup injuste
+      for (let i = this.obstacles.length - 1; i >= 0; i--) {
+        const o = this.obstacles[i];
+        if (Math.hypot(this.player.x - o.x, this.player.y - o.y) < 82) {
+          this.particles.createExplosion(o.x, o.y, '#ff3d63', 10);
+          this.obstacles.splice(i, 1);
+        }
+      }
+
+      // Bouclier de protection post-impact
+      this.player.isInvulnerable = true;
+      this.player.invulnerableTimer = 2.2;
+      this.invulnerableBanner.classList.remove('hidden');
+
+      this._shake(12);
+      this.haptics.heavy();
+      this.sound.playLifeLost();
+      const label = this.lives === 1 ? '1 VIE RESTANTE' : `${this.lives} VIES RESTANTES`;
+      this.particles.addPopup(label, this.player.x, Math.max(76, this.player.y - 34), '#ff3d63', 1.15);
     }
 
     _gameOver() {
       this.state = 'GAMEOVER';
-      this.activeTouchId = null;
-      this.isTouchActive = false;
-      this.isMouseDown = false;
+      this._clearInputs();
       this._shake(18);
       this.haptics.heavy();
       this.sound.playHit();
@@ -1088,7 +1361,9 @@
 
       this._refreshAllUI();
       setTimeout(() => {
-        this.gameoverScreen.classList.remove('hidden');
+        if (this.state === 'GAMEOVER') {
+          this.gameoverScreen.classList.remove('hidden');
+        }
       }, 520);
     }
 
@@ -1111,9 +1386,11 @@
     _completeRevive() {
       this.hasUsedAdRevive = true;
       this.btnAdContinue.classList.add('disabled');
+      this.lives = 1;
+      this._updateLivesUI(false);
       this.state = 'PLAYING';
-      this.activeTouchId = null;
-      this.isTouchActive = false;
+      this.lastTimestamp = 0;
+      this._clearInputs();
 
       this.adManager.hideBanner();
 
@@ -1132,7 +1409,7 @@
 
       this.haptics.medium();
       this.sound.playRevive();
-      this.particles.addPopup('SECONDE CHANCE', this.player.x, Math.max(80, this.player.y - 36), '#f5c842', 1.2);
+      this.particles.addPopup('SECONDE CHANCE (+1 VIE)', this.player.x, Math.max(80, this.player.y - 36), '#f5c842', 1.15);
     }
 
     _triggerFever() {
@@ -1146,7 +1423,7 @@
       this.haptics.heavy();
       this.sound.playFeverStart();
       this.bgFlashIntensity = 1;
-      this.particles.addPopup('FEVER MODE', this.player.x, Math.max(80, this.player.y - 44), '#ffaa00', 1.35);
+      this.particles.addPopup('MODE FEVER : INVINCIBLE', this.player.x, Math.max(80, this.player.y - 44), '#ffaa00', 1.25);
       this.missions.increment('fever');
       this._updateMissionUI();
     }
@@ -1162,32 +1439,42 @@
       this.shakeIntensity = Math.max(this.shakeIntensity, intensity);
     }
 
+    _getDifficulty() {
+      // Progression asymptotique douce et progressive
+      return 2.2 * (1 - Math.exp(-this.gameTime / 110));
+    }
+
     _spawnPattern() {
-      const diff = Math.min(this.gameTime / 60, 2.8);
-      const obs = this.patterns.generate(this.width, diff);
+      const diff = this._getDifficulty();
+      const obs = this.patterns.generate(this.width, diff, this.gameTime);
       if (Array.isArray(obs)) this.obstacles.push(...obs);
       else this.obstacles.push(obs);
     }
 
-    _spawnCollectible() {
-      const r = 10;
+    _spawnCollectible(kind = 'GEM') {
+      const r = kind === 'SHIELD' ? 12 : 10;
       this.collectibles.push({
+        kind,
         x: Math.random() * (this.width - r * 2 - 16) + r + 8,
         y: -24,
         r,
-        speed: 185,
+        speed: kind === 'SHIELD' ? 160 : 175,
         pulse: 0,
       });
     }
 
     update(dt) {
-      this.gameTime += dt;
+      // Ne rien calculer en pause, au menu ou en arrière-plan
+      if (this._isBackgrounded || document.hidden) return;
+
       this.shakeIntensity *= 0.9;
       if (this.shakeIntensity < 0.05) this.shakeIntensity = 0;
       this.bgFlashIntensity *= 0.95;
       if (this.bgFlashIntensity < 0.01) this.bgFlashIntensity = 0;
 
-      const smul = this.state === 'PLAYING' ? 1.55 : 0.75;
+      if (this.state === 'PAUSED') return;
+
+      const smul = this.state === 'PLAYING' ? 1.45 : 0.75;
       for (let i = 0; i < this.stars.length; i++) {
         const s = this.stars[i];
         s.y += s.speed * smul;
@@ -1202,7 +1489,8 @@
         return;
       }
 
-      // Clavier optionnel
+      this.gameTime += dt;
+
       const keySpeed = 420 * dt;
       if (this.keys.left)  this.player.targetX -= keySpeed;
       if (this.keys.right) this.player.targetX += keySpeed;
@@ -1210,7 +1498,6 @@
       if (this.keys.down)  this.player.targetY += keySpeed;
       this._clampTargets();
 
-      // Suivi 1:1 ultra réactif (zéro latence lors du glissement tactile)
       if (this.isTouchActive) {
         this.player.x = this.player.targetX;
         this.player.y = this.player.targetY;
@@ -1254,7 +1541,9 @@
         }
       }
 
-      const spawnRate = Math.max(0.52, (1.22 - (this.gameTime / 60) * 0.44) * 1.25);
+      // Intervalle de spawn doux au début (~1.95s) descendant progressivement jusqu'à 0.76s
+      const diff = this._getDifficulty();
+      const spawnRate = Math.max(0.76, 1.95 - diff * 0.54);
       this.obstacleSpawnTimer += dt;
       if (this.obstacleSpawnTimer >= spawnRate) {
         this.obstacleSpawnTimer = 0;
@@ -1264,7 +1553,16 @@
       this.collectibleSpawnTimer += dt;
       if (this.collectibleSpawnTimer >= 2.15) {
         this.collectibleSpawnTimer = 0;
-        this._spawnCollectible();
+        this._spawnCollectible('GEM');
+      }
+
+      // Orbe Bouclier occasionnel en jeu (~toutes les 22 secondes)
+      this.shieldSpawnTimer += dt;
+      if (this.shieldSpawnTimer >= 22) {
+        this.shieldSpawnTimer = 0;
+        if (!this.player.isInvulnerable && !this.feverMode) {
+          this._spawnCollectible('SHIELD');
+        }
       }
 
       for (let i = this.obstacles.length - 1; i >= 0; i--) {
@@ -1272,7 +1570,7 @@
 
         if (o.isLaser && o.laserWarning) {
           o.laserTimer -= dt;
-          o.targetX += (this.player.x - o.targetX) * Math.min(1, 5.5 * dt);
+          o.targetX += (this.player.x - o.targetX) * Math.min(1, 4.5 * dt);
           if (o.laserTimer <= 0) {
             o.laserWarning = false;
             o.x = o.targetX;
@@ -1287,12 +1585,11 @@
         const dx = this.player.x - o.x;
         const dy = this.player.y - o.y;
         const dist = Math.hypot(dx, dy);
-        // Hitbox arcade juste et tolérante (78% du rayon visuel)
         const hitR = (this.player.radius * 0.78) + (o.radius * 0.92);
 
         if (!o.nearMissed && dist < (this.player.radius + o.radius) + 22 && dist > hitR) {
           o.nearMissed = true;
-          this._onNearMiss(o);
+          this._onNearMiss();
         }
 
         if (dist < hitR) {
@@ -1305,13 +1602,14 @@
             this.sound.playFeverCollect();
             this.obstacles.splice(i, 1);
             continue;
-          } else if (!this.player.isInvulnerable) {
-            this._gameOver();
-            return;
-          } else {
+          } else if (this.player.isInvulnerable) {
             this.haptics.light();
-            this.particles.createExplosion(o.x, o.y, this._getSkin().glow, 14);
+            this.particles.createExplosion(o.x, o.y, '#2ee896', 14);
             this.obstacles.splice(i, 1);
+            continue;
+          } else {
+            this._loseLife(i);
+            if (this.state !== 'PLAYING') return;
             continue;
           }
         }
@@ -1325,7 +1623,8 @@
         c.pulse += dt * 5;
         const dist = Math.hypot(this.player.x - c.x, this.player.y - c.y);
         if (dist < this.player.radius + c.r + 7) {
-          this._collectGem(c);
+          if (c.kind === 'SHIELD') this._collectShield(c);
+          else this._collectGem(c);
           this.collectibles.splice(i, 1);
           continue;
         }
@@ -1349,6 +1648,17 @@
       const done = this.missions.increment('near_miss');
       if (done) this._missionCompleted();
       this._updateMissionUI();
+    }
+
+    _collectShield(c) {
+      this.player.isInvulnerable = true;
+      this.player.invulnerableTimer = 3.5;
+      this.invulnerableBanner.classList.remove('hidden');
+      this.haptics.medium();
+      this.sound.playShieldPickup();
+      this.particles.createSparks(c.x, c.y, '#2ee896', 14);
+      this.particles.addWave(c.x, c.y, '#2ee896');
+      this.particles.addPopup('BOUCLIER 3.5s', c.x, Math.max(70, c.y - 20), '#2ee896', 1.1);
     }
 
     _collectGem(c) {
@@ -1392,31 +1702,26 @@
 
     render() {
       const ctx = this.ctx;
+      const inArena = this.state === 'PLAYING' || this.state === 'PAUSED' || this.state === 'GAMEOVER';
       ctx.save();
 
-      if (this.shakeIntensity > 0) {
+      if (this.shakeIntensity > 0 && this.state !== 'PAUSED') {
         ctx.translate(
           (Math.random() - 0.5) * this.shakeIntensity,
           (Math.random() - 0.5) * this.shakeIntensity
         );
       }
 
-      // Fond principal
-      if (this.feverMode || this.bgFlashIntensity > 0) {
-        ctx.fillStyle = '#120d04';
-      } else {
-        ctx.fillStyle = '#090a12';
-      }
+      ctx.fillStyle = (this.feverMode || this.bgFlashIntensity > 0) ? '#120d04' : '#090a12';
       ctx.fillRect(0, 0, this.width, this.height);
 
-      // Grille tactique subtile dans l'arène
       ctx.strokeStyle = this.feverMode
         ? 'rgba(255,170,0,0.045)'
         : 'rgba(79,131,255,0.03)';
       ctx.lineWidth = 1;
       const step = 48;
       const off = (this.gameTime * 36) % step;
-      const gridH = this.state === 'PLAYING' ? this.arenaHeight : this.height;
+      const gridH = (this.state === 'PLAYING' || this.state === 'PAUSED') ? this.arenaHeight : this.height;
       ctx.beginPath();
       for (let x = 0; x < this.width; x += step) {
         ctx.moveTo(x, 0);
@@ -1428,11 +1733,10 @@
       }
       ctx.stroke();
 
-      // Étoiles
       ctx.fillStyle = this.feverMode ? '#ffe58a' : '#dce6ff';
       for (let i = 0; i < this.stars.length; i++) {
         const s = this.stars[i];
-        if (this.state === 'PLAYING' && s.y > this.arenaHeight) continue;
+        if ((this.state === 'PLAYING' || this.state === 'PAUSED') && s.y > this.arenaHeight) continue;
         ctx.globalAlpha = s.alpha;
         ctx.beginPath();
         ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
@@ -1440,8 +1744,7 @@
       }
       ctx.globalAlpha = 1;
 
-      // Zone de jeu supérieure découpée proprement au-dessus du Trackpad
-      if (this.state === 'PLAYING' || this.state === 'GAMEOVER') {
+      if (inArena) {
         ctx.save();
         ctx.beginPath();
         ctx.rect(0, 0, this.width, this.arenaHeight);
@@ -1457,14 +1760,15 @@
           this._renderCollectible(this.collectibles[i]);
         }
 
-        if (this.state === 'PLAYING') this._renderPlayer();
+        if (this.state === 'PLAYING' || this.state === 'PAUSED') {
+          this._renderPlayer();
+        }
 
         this.particles.render(ctx);
         ctx.restore();
       }
 
-      // Zone Tactile Dédiée en bas pendant la partie
-      if (this.state === 'PLAYING') {
+      if (this.state === 'PLAYING' || this.state === 'PAUSED') {
         this._renderControlZone();
       }
 
@@ -1479,15 +1783,12 @@
       const skin = this._getSkin();
       const accent = this.feverMode ? '#ffaa00' : skin.glow;
 
-      // Fond matte sombre séparé de l'arène
       ctx.fillStyle = '#06070d';
       ctx.fillRect(0, top, w, h);
 
-      // Ligne de séparation lumineuse nette
       ctx.fillStyle = this.feverMode ? 'rgba(255,170,0,0.45)' : 'rgba(79,131,255,0.38)';
       ctx.fillRect(0, top, w, 1.5);
 
-      // Boîte Trackpad interne
       const padX = 16;
       const padY = top + 12;
       const padW = w - 32;
@@ -1501,7 +1802,6 @@
       ctx.fill();
       ctx.stroke();
 
-      // Rail horizontal central de guidage
       const midY = padY + padH * 0.5;
       ctx.strokeStyle = 'rgba(255,255,255,0.06)';
       ctx.lineWidth = 1;
@@ -1510,20 +1810,17 @@
       ctx.lineTo(padX + padW - 18, midY);
       ctx.stroke();
 
-      // Curseur miroir de l'orbe dans le trackpad (retour visuel sans cacher la boule)
       const normX = Math.max(0, Math.min(1, this.player.x / Math.max(1, w)));
       const normY = Math.max(0, Math.min(1, this.player.y / Math.max(1, this.arenaHeight)));
       const reticleX = padX + 20 + normX * (padW - 40);
       const reticleY = padY + 18 + normY * (padH - 36);
 
-      // Halo doux du curseur
       ctx.globalAlpha = this.isTouchActive ? 0.25 : 0.12;
       ctx.fillStyle = accent;
       ctx.beginPath();
       ctx.arc(reticleX, reticleY, this.isTouchActive ? 18 : 13, 0, Math.PI * 2);
       ctx.fill();
 
-      // Cœur du curseur tactile
       ctx.globalAlpha = this.isTouchActive ? 0.95 : 0.55;
       ctx.fillStyle = accent;
       ctx.beginPath();
@@ -1536,7 +1833,6 @@
       ctx.arc(reticleX, reticleY, 10, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Micro label discret
       ctx.globalAlpha = this.isTouchActive ? 0.35 : 0.55;
       ctx.fillStyle = '#7a84a3';
       ctx.font = '700 9px Outfit, sans-serif';
@@ -1583,7 +1879,6 @@
       const skin = this._getSkin();
       const glowColor = this.feverMode ? '#ffaa00' : skin.glow;
 
-      // Traînée fluide
       const trailW = this.feverMode ? 1.05 : 0.8;
       for (let i = 0; i < p.trail.length; i++) {
         const t = p.trail[i];
@@ -1596,17 +1891,15 @@
         ctx.fill();
       }
 
-      // Anneau bouclier
       if (p.isInvulnerable) {
         const pulse = Math.sin(this.gameTime * 14) * 0.28 + 0.72;
         ctx.strokeStyle = `rgba(46,232,150,${pulse})`;
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.radius + 7, 0, Math.PI * 2);
         ctx.stroke();
       }
 
-      // Halo externe rapide (remplace shadowBlur)
       ctx.globalAlpha = this.feverMode ? 0.32 : 0.2;
       ctx.fillStyle = glowColor;
       ctx.beginPath();
@@ -1614,7 +1907,6 @@
       ctx.fill();
       ctx.globalAlpha = 1;
 
-      // Corps de l'orbe
       const grad = ctx.createRadialGradient(p.x - 2.5, p.y - 2.5, 1.5, p.x, p.y, p.radius);
       if (this.feverMode) {
         grad.addColorStop(0, '#fffbe0');
@@ -1631,7 +1923,6 @@
       ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
       ctx.fill();
 
-      // Point spéculaire net
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
       ctx.arc(p.x - 2, p.y - 2, p.radius * 0.3, 0, Math.PI * 2);
@@ -1644,7 +1935,6 @@
       ctx.translate(o.x, o.y);
       ctx.rotate(o.angle);
 
-      // Halo léger sans shadowBlur
       ctx.globalAlpha = 0.18;
       ctx.fillStyle = o.color;
       if (o.type === 'RECT') {
@@ -1710,41 +2000,65 @@
       ctx.scale(sc, sc);
       const r = c.r;
 
-      ctx.globalAlpha = 0.22;
-      ctx.fillStyle = '#f5c842';
-      ctx.beginPath();
-      ctx.arc(0, 0, r * 1.55, 0, Math.PI * 2);
-      ctx.fill();
+      if (c.kind === 'SHIELD') {
+        ctx.globalAlpha = 0.24;
+        ctx.fillStyle = '#2ee896';
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 1.55, 0, Math.PI * 2);
+        ctx.fill();
 
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = '#f5c842';
-      ctx.beginPath();
-      ctx.moveTo(0, -r);
-      ctx.lineTo(r * 0.85, 0);
-      ctx.lineTo(0, r);
-      ctx.lineTo(-r * 0.85, 0);
-      ctx.closePath();
-      ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = '#2ee896';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.9, 0, Math.PI * 2);
+        ctx.stroke();
 
-      ctx.fillStyle = '#fff9d6';
-      ctx.beginPath();
-      ctx.moveTo(0, -r * 0.45);
-      ctx.lineTo(r * 0.38, 0);
-      ctx.lineTo(0, r * 0.45);
-      ctx.lineTo(-r * 0.38, 0);
-      ctx.closePath();
-      ctx.fill();
+        ctx.fillStyle = '#d1fae5';
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.38, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.globalAlpha = 0.22;
+        ctx.fillStyle = '#f5c842';
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 1.55, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#f5c842';
+        ctx.beginPath();
+        ctx.moveTo(0, -r);
+        ctx.lineTo(r * 0.85, 0);
+        ctx.lineTo(0, r);
+        ctx.lineTo(-r * 0.85, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#fff9d6';
+        ctx.beginPath();
+        ctx.moveTo(0, -r * 0.45);
+        ctx.lineTo(r * 0.38, 0);
+        ctx.lineTo(0, r * 0.45);
+        ctx.lineTo(-r * 0.38, 0);
+        ctx.closePath();
+        ctx.fill();
+      }
 
       ctx.restore();
     }
 
     loop(ts) {
+      if (this._isBackgrounded || document.hidden) {
+        this._rafId = null;
+        return;
+      }
       if (!this.lastTimestamp) this.lastTimestamp = ts;
       const dt = Math.min((ts - this.lastTimestamp) / 1000, 0.05);
       this.lastTimestamp = ts;
       this.update(dt);
       this.render();
-      requestAnimationFrame(this.loop);
+      this._rafId = requestAnimationFrame(this.loop);
     }
   }
 

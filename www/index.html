@@ -23,20 +23,39 @@
             <span id="hud-score" class="hud-value">0</span>
           </div>
 
+          <!-- Indicateur clair des vies restantes -->
           <div class="hud-center">
-            <div id="combo-badge" class="combo-badge hidden">
-              <span id="combo-multiplier">x2</span>
+            <div id="lives-pill" class="lives-pill" aria-label="Vies restantes">
+              <span class="lives-label">VIES</span>
+              <div id="lives-hearts" class="lives-hearts">
+                <svg class="heart-icon active" viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
+                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                </svg>
+                <svg class="heart-icon active" viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
+                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                </svg>
+                <svg class="heart-icon active" viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
+                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                </svg>
+              </div>
+              <span id="lives-count" class="lives-count">3/3</span>
             </div>
           </div>
 
           <div class="hud-actions">
+            <button id="btn-pause" class="icon-btn" aria-label="Mettre le jeu en pause">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor">
+                <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+                <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+              </svg>
+            </button>
             <button id="btn-sound" class="icon-btn" aria-label="Activer ou couper le son">
-              <svg id="icon-sound-on" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <svg id="icon-sound-on" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
                 <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
                 <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
               </svg>
-              <svg id="icon-sound-off" class="hidden" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <svg id="icon-sound-off" class="hidden" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
                 <line x1="23" y1="9" x2="17" y2="15"></line>
                 <line x1="17" y1="9" x2="23" y2="15"></line>
@@ -53,18 +72,22 @@
             <span id="hud-gems">0</span>
           </div>
 
+          <div id="combo-badge" class="combo-badge hidden">
+            <span id="combo-multiplier">x2</span>
+          </div>
+
           <div id="invulnerable-banner" class="status-pill safe hidden">
-            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
             </svg>
-            <span>BOUCLIER ACTIF</span>
+            <span>BOUCLIER : DÉTRUIT LES OBSTACLES</span>
           </div>
 
           <div id="fever-banner" class="status-pill fever hidden">
-            <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
+            <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor">
               <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
             </svg>
-            <span>MODE FEVER</span>
+            <span>FEVER : INVINCIBLE + BONUS</span>
           </div>
         </div>
 
@@ -129,7 +152,7 @@
               <div class="pad-preview-rail"></div>
               <div class="pad-preview-thumb"></div>
             </div>
-            <span class="tutorial-label">Glissez dans la zone tactile en bas pour piloter</span>
+            <span class="tutorial-label">Glissez dans la zone tactile en bas • 3 vies par partie</span>
           </div>
         </div>
 
@@ -140,13 +163,150 @@
             </svg>
             <span>JOUER</span>
           </button>
-          <button id="btn-skins" class="secondary-btn">
-            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="9"></circle>
-              <circle cx="12" cy="12" r="4"></circle>
-              <line x1="12" y1="3" x2="12" y2="8"></line>
-            </svg>
-            <span>APPARENCES</span>
+          <div class="secondary-actions-row">
+            <button id="btn-skins" class="secondary-btn">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"></circle>
+                <circle cx="12" cy="12" r="4"></circle>
+                <line x1="12" y1="3" x2="12" y2="8"></line>
+              </svg>
+              <span>APPARENCES</span>
+            </button>
+            <button id="btn-guide" class="secondary-btn">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"></circle>
+                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+              </svg>
+              <span>POUVOIRS</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══ ÉCRAN PAUSE ═══ -->
+      <div id="pause-modal" class="screen-layer modal-layer hidden">
+        <div class="modal-card pause-card">
+          <div class="modal-header">
+            <h3 class="modal-title">PAUSE</h3>
+          </div>
+          <p class="pause-subtitle">Partie suspendue — vos vies et votre score sont conservés.</p>
+          <div class="actions-stack">
+            <button id="btn-resume" class="primary-btn">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor">
+                <polygon points="6 4 20 12 6 20 6 4"></polygon>
+              </svg>
+              <span>REPRENDRE</span>
+            </button>
+            <button id="btn-pause-guide" class="secondary-btn">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"></circle>
+                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+              </svg>
+              <span>RÈGLES &amp; POUVOIRS</span>
+            </button>
+            <button id="btn-pause-quit" class="secondary-btn">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+              </svg>
+              <span>MENU PRINCIPAL</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══ MODALE GUIDE & POUVOIRS ═══ -->
+      <div id="guide-modal" class="screen-layer modal-layer hidden">
+        <div class="modal-card guide-card">
+          <div class="modal-header">
+            <h3 class="modal-title">Règles &amp; Pouvoirs</h3>
+            <button id="btn-close-guide" class="close-btn" aria-label="Fermer le guide">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          </div>
+
+          <div class="guide-list">
+            <div class="guide-item">
+              <div class="guide-icon blue">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="14" width="18" height="6" rx="3"></rect>
+                  <circle cx="12" cy="7" r="3"></circle>
+                </svg>
+              </div>
+              <div class="guide-text">
+                <strong>Pilotage Zone Basse</strong>
+                <span>Glissez le pouce dans la zone en bas : l'orbe suit en haut sans être caché.</span>
+              </div>
+            </div>
+
+            <div class="guide-item">
+              <div class="guide-icon red">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                </svg>
+              </div>
+              <div class="guide-text">
+                <strong>3 Vies par partie</strong>
+                <span>Un choc retire 1 cœur et active un court bouclier pour vous replacer.</span>
+              </div>
+            </div>
+
+            <div class="guide-item">
+              <div class="guide-icon safe">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                </svg>
+              </div>
+              <div class="guide-text">
+                <strong>Bouclier d'Énergie (Vert)</strong>
+                <span>Protège la boule et détruit les obstacles touchés. Attrapez les orbes verts en jeu !</span>
+              </div>
+            </div>
+
+            <div class="guide-item">
+              <div class="guide-icon gold">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                  <polygon points="12 2 21 12 12 22 3 12"></polygon>
+                </svg>
+              </div>
+              <div class="guide-text">
+                <strong>Gemmes &amp; Combo (x2 à x5)</strong>
+                <span>Chaque 3 gemmes dorées augmente votre multiplicateur de points et débloque des skins.</span>
+              </div>
+            </div>
+
+            <div class="guide-item">
+              <div class="guide-icon fever">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                </svg>
+              </div>
+              <div class="guide-text">
+                <strong>Mode Fever (Combo x5)</strong>
+                <span>À 12 gemmes, la boule devient dorée et invincible : foncez sur les obstacles pour des bonus !</span>
+              </div>
+            </div>
+
+            <div class="guide-item">
+              <div class="guide-icon cyan">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="13 17 18 12 13 7"></polyline>
+                  <polyline points="6 17 11 12 6 7"></polyline>
+                </svg>
+              </div>
+              <div class="guide-text">
+                <strong>Frôlement (Near-Miss)</strong>
+                <span>Esquivez un obstacle au dernier millimètre pour gagner un bonus de score immédiat.</span>
+              </div>
+            </div>
+          </div>
+
+          <button id="btn-guide-action" class="primary-btn guide-action-btn">
+            <span>COMPRIS</span>
           </button>
         </div>
       </div>
@@ -199,7 +359,7 @@
                 </svg>
               </span>
               <div class="ad-text-group">
-                <span class="ad-btn-title">SECONDE CHANCE</span>
+                <span class="ad-btn-title">SECONDE CHANCE (+1 VIE)</span>
                 <span class="ad-btn-subtitle">Regarder une vidéo (1x)</span>
               </div>
             </button>
